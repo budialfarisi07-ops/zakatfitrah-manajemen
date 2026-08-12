@@ -212,26 +212,32 @@
 
                             <!-- Area Beras -->
                             <div id="areaBeras" class="bg-gray-50 p-4 rounded-xl border border-gray-200">
-                                <label class="block text-sm font-medium text-gray-700 mb-1">Jumlah Beras (kg)</label>
+                                <div class="flex justify-between items-center mb-1">
+                                    <label class="block text-sm font-medium text-gray-700">Jumlah Beras (kg)</label>
+                                    <span id="badgeCustomBeras" class="hidden text-[10px] font-bold uppercase tracking-wider bg-amber-100 text-amber-700 px-2 py-0.5 rounded-md border border-amber-200">Manual / Custom</span>
+                                </div>
                                 <div class="relative">
                                     <input type="number" id="inputBeras" step="any" min="0" class="w-full pl-4 pr-12 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none transition-all">
                                     <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-4">
                                         <span class="text-gray-500 sm:text-sm font-medium">kg</span>
                                     </div>
                                 </div>
-                                <p class="text-xs text-gray-500 mt-2"><i class="ph ph-info mr-1"></i>Dihitung otomatis (Jiwa × <span id="hintDefaultBeras"></span> kg). Bisa diubah manual.</p>
+                                <p class="text-xs text-gray-500 mt-2"><i class="ph ph-info mr-1"></i>Otomatis (Jiwa × <span id="hintDefaultBeras"></span> kg). <strong>Hapus dan ketik angka baru jika jamaah membawa nominal yang berbeda.</strong></p>
                             </div>
 
                             <!-- Area Uang -->
                             <div id="areaUang" class="bg-gray-50 p-4 rounded-xl border border-gray-200 hidden">
-                                <label class="block text-sm font-medium text-gray-700 mb-1">Total Nominal Uang (Rp)</label>
+                                <div class="flex justify-between items-center mb-1">
+                                    <label class="block text-sm font-medium text-gray-700">Total Nominal Uang (Rp)</label>
+                                    <span id="badgeCustomUang" class="hidden text-[10px] font-bold uppercase tracking-wider bg-amber-100 text-amber-700 px-2 py-0.5 rounded-md border border-amber-200">Manual / Custom</span>
+                                </div>
                                 <div class="relative">
                                     <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4">
                                         <span class="text-gray-500 sm:text-sm font-medium">Rp</span>
                                     </div>
                                     <input type="number" id="inputUang" min="0" class="w-full pl-10 pr-4 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none transition-all">
                                 </div>
-                                <p class="text-xs text-gray-500 mt-2"><i class="ph ph-info mr-1"></i>Dihitung otomatis (Jiwa × <span id="hintDefaultUang"></span>). Bisa diubah manual.</p>
+                                <p class="text-xs text-gray-500 mt-2"><i class="ph ph-info mr-1"></i>Otomatis (Jiwa × <span id="hintDefaultUang"></span>). <strong>Hapus dan ketik angka baru jika jamaah membawa nominal yang berbeda.</strong></p>
                             </div>
 
                         </div>
@@ -541,6 +547,8 @@
             
             // Watch for Input form changes to calculate dynamically
             document.getElementById('inputJiwa').addEventListener('input', autoCalculateInput);
+            document.getElementById('inputBeras').addEventListener('input', checkCustomValue);
+            document.getElementById('inputUang').addEventListener('input', checkCustomValue);
         }
 
         function saveToStorage(key, data) {
@@ -737,6 +745,26 @@
             } else {
                 document.getElementById('inputUang').value = jiwa * appState.settings.defaultUangPerJiwa;
             }
+            checkCustomValue();
+        }
+
+        function checkCustomValue() {
+            const jiwa = parseInt(document.getElementById('inputJiwa').value) || 0;
+            const jenis = document.getElementById('inputJenis').value;
+            
+            if (jenis === 'beras') {
+                const currentVal = parseFloat(document.getElementById('inputBeras').value) || 0;
+                const standardVal = jiwa * appState.settings.defaultBerasPerJiwa;
+                const badge = document.getElementById('badgeCustomBeras');
+                if (currentVal !== standardVal) badge.classList.remove('hidden');
+                else badge.classList.add('hidden');
+            } else {
+                const currentVal = parseFloat(document.getElementById('inputUang').value) || 0;
+                const standardVal = jiwa * appState.settings.defaultUangPerJiwa;
+                const badge = document.getElementById('badgeCustomUang');
+                if (currentVal !== standardVal) badge.classList.remove('hidden');
+                else badge.classList.add('hidden');
+            }
         }
 
         function handleFormZakat(e) {
@@ -818,6 +846,7 @@
             } else {
                 document.getElementById('inputUang').value = data.nominalUang;
             }
+            checkCustomValue();
 
             document.getElementById('btnSimpanZakat').innerHTML = '<i class="ph ph-pencil-simple text-lg mr-2"></i> Update Zakat';
             document.getElementById('btnBatalInput').classList.remove('hidden');
@@ -923,41 +952,82 @@
                     const workbook = XLSX.read(data, {type: 'array'});
                     const firstSheetName = workbook.SheetNames[0];
                     const worksheet = workbook.Sheets[firstSheetName];
-                    const json = XLSX.utils.sheet_to_json(worksheet);
-
-                    if (json.length === 0) {
+                    
+                    // Baca sebagai array 2 dimensi (mengabaikan struktur baris atas)
+                    const rawRows = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+                    
+                    if (rawRows.length === 0) {
                         showToast('File Excel kosong', 'error');
                         return;
                     }
 
-                    let importedCount = 0;
-                    json.forEach(row => {
-                        // Normalisasi nama kolom untuk mengantisipasi perbedaan tulisan dari AI
-                        const normalizedRow = {};
-                        for (let key in row) {
-                            const cleanKey = key.toLowerCase().replace(/[^a-z0-9]/g, '');
-                            normalizedRow[cleanKey] = row[key];
+                    let headerRowIndex = -1;
+                    let colMapping = { nama: -1, jiwa: -1, beras: -1, uang: -1 };
+
+                    // SMART SCANNER: Cari baris mana yang merupakan header tabel sesungguhnya (Cari maksimal 15 baris ke bawah)
+                    for (let i = 0; i < Math.min(rawRows.length, 15); i++) {
+                        const row = rawRows[i];
+                        if (!row || !Array.isArray(row)) continue;
+
+                        let hasNama = false;
+                        let hasJiwa = false;
+
+                        // Periksa setiap sel di baris ini
+                        row.forEach((cell, colIndex) => {
+                            if (typeof cell === 'string') {
+                                const cleanCell = cell.toLowerCase().replace(/[^a-z0-9]/g, '');
+                                if (cleanCell.includes('nama')) { hasNama = true; colMapping.nama = colIndex; }
+                                else if (cleanCell.includes('jiwa')) { hasJiwa = true; colMapping.jiwa = colIndex; }
+                                else if (cleanCell.includes('beras')) { colMapping.beras = colIndex; }
+                                else if (cleanCell.includes('uang') || cleanCell.includes('nominal')) { colMapping.uang = colIndex; }
+                            }
+                        });
+
+                        // Jika menemukan kata 'Nama' dan 'Jiwa' di baris yang sama, itu pasti baris Header!
+                        if (hasNama && hasJiwa) {
+                            headerRowIndex = i;
+                            break;
                         }
+                    }
 
-                        // Cari dan ekstrak data dari kolom
-                        const nama = row['Nama'] || row['Nama Muzaki'] || normalizedRow['nama'] || normalizedRow['namamuzaki'];
-                        let jiwa = parseInt(row['Jiwa'] || row['Jumlah Jiwa'] || normalizedRow['jiwa'] || normalizedRow['jumlahjiwa']);
-                        let beras = parseFloat(row['Beras'] || row['Jumlah Beras'] || normalizedRow['beras'] || normalizedRow['jumlahberas']) || 0;
-                        let uang = parseFloat(row['Uang'] || row['Nominal Uang'] || normalizedRow['uang'] || normalizedRow['nominaluang']) || 0;
+                    if (headerRowIndex === -1) {
+                        showToast('Gagal: Tidak menemukan kolom Nama dan Jiwa di Excel', 'error');
+                        event.target.value = '';
+                        return;
+                    }
 
-                        // Validasi minimal ada Nama dan Jiwa
+                    let importedCount = 0;
+                    
+                    // Proses data dimulai dari 1 baris DI BAWAH baris header
+                    for (let i = headerRowIndex + 1; i < rawRows.length; i++) {
+                        const row = rawRows[i];
+                        if (!row || row.length === 0) continue; // Lewati baris kosong seutuhnya
+
+                        const rawNama = row[colMapping.nama];
+                        const rawJiwa = row[colMapping.jiwa];
+                        
+                        if (!rawNama || !rawJiwa) continue; // Lewati baris jika tidak ada Nama / Jiwa
+
+                        const nama = String(rawNama).trim();
+                        let jiwa = parseInt(rawJiwa);
+                        
+                        // Ekstrak angka beras dan uang (jika kolomnya ada)
+                        let beras = colMapping.beras !== -1 ? parseFloat(row[colMapping.beras]) || 0 : 0;
+                        let uang = colMapping.uang !== -1 ? parseFloat(row[colMapping.uang]) || 0 : 0;
+
+                        // Validasi akhir sebelum disimpan
                         if (nama && !isNaN(jiwa) && jiwa > 0) {
                             let jenis = 'beras'; // Default
                             if (uang > 0 && beras === 0) jenis = 'uang';
                             
-                            // Jika AI hanya mengembalikan Jiwa tanpa total Beras/Uang, hitung otomatis dari settings
+                            // Jika excel hanya ada kolom nama & jiwa, kalkulasi beras secara otomatis dari Settings
                             if (beras === 0 && uang === 0) {
                                 beras = jiwa * appState.settings.defaultBerasPerJiwa;
                             }
 
                             appState.data.push({
                                 id: Date.now().toString() + Math.random().toString(36).substr(2, 5),
-                                nama: nama.toString().trim(),
+                                nama: nama,
                                 jiwa: jiwa,
                                 jenis: jenis,
                                 jumlahBeras: jenis === 'beras' ? beras : 0,
@@ -966,21 +1036,21 @@
                             });
                             importedCount++;
                         }
-                    });
+                    }
 
                     if (importedCount > 0) {
                         saveToStorage(STORAGE_DATA, appState.data);
                         renderDataTable();
                         showToast(`${importedCount} data berhasil diimpor!`);
                     } else {
-                        showToast('Gagal: Format kolom Excel tidak sesuai', 'error');
+                        showToast('Gagal: Tidak ada baris data valid yang ditemukan', 'error');
                     }
                 } catch (error) {
                     console.error(error);
                     showToast('Gagal membaca file Excel', 'error');
                 }
                 
-                // Reset input file agar file yang sama bisa diupload ulang jika perlu
+                // Reset file input
                 event.target.value = '';
             };
             
