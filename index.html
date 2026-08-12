@@ -106,7 +106,7 @@
         </header>
 
         <!-- Main Scrollable Area -->
-        <main class="flex-1 overflow-x-hidden overflow-y-auto p-4 lg:p-8 w-full" id="mainContent">
+        <main class="flex-1 overflow-x-hidden overflow-y-auto p-4 pb-24 lg:p-8 lg:pb-8 w-full" id="mainContent">
             
             <div id="page-dashboard" class="page active max-w-6xl mx-auto">
                 <!-- Banner Nama Masjid Dashboard -->
@@ -143,37 +143,37 @@
 
                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
                     <!-- Ekuivalen Card -->
-                    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
+                    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 lg:p-6">
                         <div class="flex items-center justify-between mb-4">
-                            <h3 class="text-lg font-semibold text-gray-800">Total Keseluruhan (Ekuivalen)</h3>
+                            <h3 class="text-base lg:text-lg font-semibold text-gray-800">Total Keseluruhan (Ekuivalen)</h3>
                             <div class="p-2 bg-yellow-50 text-yellow-600 rounded-lg"><i class="ph-fill ph-scales text-xl"></i></div>
                         </div>
-                        <p class="text-sm text-gray-500 mb-2">Total beras fisik + (Zakat Uang dikonversi ke Beras)</p>
-                        <p class="text-4xl font-bold text-gray-800" id="dashEkuivalen">0 <span class="text-xl font-medium text-gray-500">kg</span></p>
+                        <p class="text-xs lg:text-sm text-gray-500 mb-2">Total beras fisik + (Zakat Uang dikonversi ke Beras)</p>
+                        <p class="text-3xl lg:text-4xl font-bold text-gray-800" id="dashEkuivalen">0 <span class="text-lg lg:text-xl font-medium text-gray-500">kg</span></p>
                     </div>
 
                     <!-- Distribusi Card -->
-                    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
+                    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 lg:p-6">
                         <div class="flex items-center justify-between mb-4">
-                            <h3 class="text-lg font-semibold text-gray-800">Status Distribusi</h3>
+                            <h3 class="text-base lg:text-lg font-semibold text-gray-800">Status Distribusi</h3>
                             <div class="p-2 bg-purple-50 text-purple-600 rounded-lg"><i class="ph-fill ph-hand-heart text-xl"></i></div>
                         </div>
-                        <div class="grid grid-cols-2 gap-4">
+                        <div class="grid grid-cols-2 gap-3 lg:gap-4">
                             <div>
-                                <p class="text-sm text-gray-500">Didistribusikan</p>
-                                <p class="text-xl font-bold text-gray-800" id="dashDistribusi">0 kg</p>
+                                <p class="text-xs lg:text-sm text-gray-500">Didistribusikan</p>
+                                <p class="text-lg lg:text-xl font-bold text-gray-800" id="dashDistribusi">0 kg</p>
                             </div>
                             <div>
-                                <p class="text-sm text-gray-500">Sisa Beras</p>
-                                <p class="text-xl font-bold text-primary-600" id="dashSisa">0 kg</p>
+                                <p class="text-xs lg:text-sm text-gray-500">Sisa Beras</p>
+                                <p class="text-lg lg:text-xl font-bold text-primary-600" id="dashSisa">0 kg</p>
                             </div>
                             <div>
-                                <p class="text-sm text-gray-500">Jumlah Mustahik</p>
-                                <p class="text-xl font-bold text-gray-800" id="dashMustahik">0</p>
+                                <p class="text-xs lg:text-sm text-gray-500">Jumlah Mustahik</p>
+                                <p class="text-lg lg:text-xl font-bold text-gray-800" id="dashMustahik">0</p>
                             </div>
                             <div>
-                                <p class="text-sm text-gray-500">Status</p>
-                                <p class="text-sm font-semibold mt-1 inline-block px-2 py-1 rounded-md" id="dashStatusDist">Belum Final</p>
+                                <p class="text-xs lg:text-sm text-gray-500">Status</p>
+                                <p class="text-xs lg:text-sm font-semibold mt-1 inline-block px-2 py-1 rounded-md" id="dashStatusDist">Belum Final</p>
                             </div>
                         </div>
                     </div>
@@ -248,9 +248,15 @@
 
             <div id="page-data" class="page max-w-6xl mx-auto">
                 <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden flex flex-col">
-                    <div class="p-5 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
+                    <div class="p-4 lg:p-5 border-b border-gray-100 flex flex-col sm:flex-row justify-between items-start sm:items-center bg-gray-50/50 gap-3">
                         <h2 class="text-lg font-semibold text-gray-800">Daftar Penerimaan</h2>
-                        <span class="text-sm font-medium text-gray-500 bg-white px-3 py-1 rounded-full border border-gray-200 shadow-sm" id="countDataZakat">0 Data</span>
+                        <div class="flex items-center gap-3 w-full sm:w-auto">
+                            <span class="text-sm font-medium text-gray-500 bg-white px-3 py-1.5 rounded-full border border-gray-200 shadow-sm whitespace-nowrap" id="countDataZakat">0 Data</span>
+                            <input type="file" id="inputImportExcel" accept=".xlsx, .xls" class="hidden" onchange="handleExcelImport(event)">
+                            <button onclick="document.getElementById('inputImportExcel').click()" class="bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 px-3 py-1.5 rounded-xl font-medium transition-colors flex items-center text-sm shadow-sm w-full sm:w-auto justify-center">
+                                <i class="ph-bold ph-upload-simple mr-1.5 text-lg"></i> Import Excel Mentah
+                            </button>
+                        </div>
                     </div>
                     
                     <div class="overflow-x-auto w-full">
@@ -886,7 +892,7 @@
             document.getElementById('dashBeras').innerText = formatKg(t.beras);
             document.getElementById('dashUang').innerText = formatRp(t.uang);
             
-            document.getElementById('dashEkuivalen').innerHTML = `${parseFloat(t.totalEkuivalenKeseluruhan.toFixed(2)).toLocaleString('id-ID')} <span class="text-xl font-medium text-gray-500">kg</span>`;
+            document.getElementById('dashEkuivalen').innerHTML = `${parseFloat(t.totalEkuivalenKeseluruhan.toFixed(2)).toLocaleString('id-ID')} <span class="text-lg lg:text-xl font-medium text-gray-500">kg</span>`;
 
             // Distribusi Stats
             document.getElementById('dashDistribusi').innerText = formatKg(appState.dist.totalDidistribusikan);
@@ -897,12 +903,88 @@
 
             const statBadge = document.getElementById('dashStatusDist');
             if (appState.dist.isFinalized) {
-                statBadge.className = 'text-sm font-semibold mt-1 inline-block px-2.5 py-1 rounded-md bg-emerald-100 text-emerald-700';
+                statBadge.className = 'text-xs lg:text-sm font-semibold mt-1 inline-block px-2.5 py-1 rounded-md bg-emerald-100 text-emerald-700';
                 statBadge.innerText = 'Sudah Final';
             } else {
-                statBadge.className = 'text-sm font-semibold mt-1 inline-block px-2.5 py-1 rounded-md bg-amber-100 text-amber-700';
+                statBadge.className = 'text-xs lg:text-sm font-semibold mt-1 inline-block px-2.5 py-1 rounded-md bg-amber-100 text-amber-700';
                 statBadge.innerText = 'Belum Final';
             }
+        }
+
+        // --- STREAMING_CHUNK:Import Excel Mentah ---
+        function handleExcelImport(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, {type: 'array'});
+                    const firstSheetName = workbook.SheetNames[0];
+                    const worksheet = workbook.Sheets[firstSheetName];
+                    const json = XLSX.utils.sheet_to_json(worksheet);
+
+                    if (json.length === 0) {
+                        showToast('File Excel kosong', 'error');
+                        return;
+                    }
+
+                    let importedCount = 0;
+                    json.forEach(row => {
+                        // Normalisasi nama kolom untuk mengantisipasi perbedaan tulisan dari AI
+                        const normalizedRow = {};
+                        for (let key in row) {
+                            const cleanKey = key.toLowerCase().replace(/[^a-z0-9]/g, '');
+                            normalizedRow[cleanKey] = row[key];
+                        }
+
+                        // Cari dan ekstrak data dari kolom
+                        const nama = row['Nama'] || row['Nama Muzaki'] || normalizedRow['nama'] || normalizedRow['namamuzaki'];
+                        let jiwa = parseInt(row['Jiwa'] || row['Jumlah Jiwa'] || normalizedRow['jiwa'] || normalizedRow['jumlahjiwa']);
+                        let beras = parseFloat(row['Beras'] || row['Jumlah Beras'] || normalizedRow['beras'] || normalizedRow['jumlahberas']) || 0;
+                        let uang = parseFloat(row['Uang'] || row['Nominal Uang'] || normalizedRow['uang'] || normalizedRow['nominaluang']) || 0;
+
+                        // Validasi minimal ada Nama dan Jiwa
+                        if (nama && !isNaN(jiwa) && jiwa > 0) {
+                            let jenis = 'beras'; // Default
+                            if (uang > 0 && beras === 0) jenis = 'uang';
+                            
+                            // Jika AI hanya mengembalikan Jiwa tanpa total Beras/Uang, hitung otomatis dari settings
+                            if (beras === 0 && uang === 0) {
+                                beras = jiwa * appState.settings.defaultBerasPerJiwa;
+                            }
+
+                            appState.data.push({
+                                id: Date.now().toString() + Math.random().toString(36).substr(2, 5),
+                                nama: nama.toString().trim(),
+                                jiwa: jiwa,
+                                jenis: jenis,
+                                jumlahBeras: jenis === 'beras' ? beras : 0,
+                                nominalUang: jenis === 'uang' ? uang : 0,
+                                timestamp: Date.now()
+                            });
+                            importedCount++;
+                        }
+                    });
+
+                    if (importedCount > 0) {
+                        saveToStorage(STORAGE_DATA, appState.data);
+                        renderDataTable();
+                        showToast(`${importedCount} data berhasil diimpor!`);
+                    } else {
+                        showToast('Gagal: Format kolom Excel tidak sesuai', 'error');
+                    }
+                } catch (error) {
+                    console.error(error);
+                    showToast('Gagal membaca file Excel', 'error');
+                }
+                
+                // Reset input file agar file yang sama bisa diupload ulang jika perlu
+                event.target.value = '';
+            };
+            
+            reader.readAsArrayBuffer(file);
         }
 
         // --- STREAMING_CHUNK:Distribusi Logic ---
