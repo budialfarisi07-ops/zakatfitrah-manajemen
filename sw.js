@@ -1,7 +1,7 @@
 // Service Worker - Zakat Fitrah App
 // Naikkan versi ini (v1 -> v2 -> dst) setiap kali kamu mengubah/redeploy index.html
 // agar pengguna lama mendapat versi terbaru, bukan cache basi.
-const CACHE_NAME = 'zakat-fitrah-cache-v1';
+const CACHE_NAME = 'zakat-fitrah-cache-v2';
 
 const APP_SHELL = [
   './index.html',
