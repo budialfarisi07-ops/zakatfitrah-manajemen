@@ -612,4 +612,943 @@
         <!-- Backdrop -->
         <div class="absolute inset-0 bg-gray-900 bg-opacity-40 backdrop-blur-sm transition-opacity" onclick="closeConfirm()"></div>
         <!-- Modal Content -->
-        <
+        <div class="bg-white rounded-2xl shadow-xl border border-gray-100 p-6 max-w-sm w-full relative z-10 transform transition-all">
+            <div class="flex items-center gap-3 mb-3 text-red-600">
+                <i class="ph-fill ph-warning-circle text-3xl"></i>
+                <h3 class="text-lg font-bold text-gray-900" id="confirmTitle">Konfirmasi</h3>
+            </div>
+            <p class="text-sm text-gray-600 mb-6" id="confirmMessage">Apakah Anda yakin?</p>
+            <div class="flex gap-3 justify-end">
+                <button onclick="closeConfirm()" class="px-4 py-2 rounded-xl text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 transition-colors">
+                    Batal
+                </button>
+                <button onclick="executeConfirm()" class="px-4 py-2 rounded-xl text-sm font-medium text-white bg-red-600 hover:bg-red-700 shadow-sm transition-colors">
+                    Ya, Lanjutkan
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- State Management ---
+        const STORAGE_SETTINGS = 'zakat_settings';
+        const STORAGE_DATA = 'zakat_transactions';
+        const STORAGE_DIST = 'zakat_distribution';
+
+        let appState = {
+            settings: {
+                masjidName: 'Masjid Al-Ikhlas',
+                periodHijriah: '1448 H',
+                periodMasehi: 2027,
+                defaultBerasPerJiwa: 2.5,
+                defaultUangPerJiwa: 45000,
+                defaultBerasPerMustahik: 2.5
+            },
+            data: [], 
+            dist: {
+                isFinalized: false,
+                list: [], // Array Distribusi RT/RW
+                tanggalFinalisasi: null
+            },
+            currentPage: 'dashboard'
+        };
+
+        // Custom Confirm Logic
+        let confirmAction = null;
+        function showConfirm(title, message, callback) {
+            document.getElementById('confirmTitle').innerText = title;
+            document.getElementById('confirmMessage').innerText = message;
+            confirmAction = callback;
+            document.getElementById('customConfirmModal').classList.remove('hidden');
+        }
+        function closeConfirm() {
+            document.getElementById('customConfirmModal').classList.add('hidden');
+            confirmAction = null;
+        }
+        function executeConfirm() {
+            if(confirmAction) confirmAction();
+            closeConfirm();
+        }
+
+        function initApp() {
+            // Load from storage or use defaults
+            const storedSettings = localStorage.getItem(STORAGE_SETTINGS);
+            if (storedSettings) appState.settings = { ...appState.settings, ...JSON.parse(storedSettings) };
+            else saveToStorage(STORAGE_SETTINGS, appState.settings);
+
+            const storedData = localStorage.getItem(STORAGE_DATA);
+            if (storedData) appState.data = JSON.parse(storedData);
+
+            const storedDist = localStorage.getItem(STORAGE_DIST);
+            if (storedDist) {
+                let p = JSON.parse(storedDist);
+                // Smart Migration dari Data Distribusi Versi Lama
+                if (p.jumlahMustahik !== undefined && p.list === undefined) {
+                    appState.dist = { isFinalized: p.isFinalized, list: [], tanggalFinalisasi: p.tanggalFinalisasi };
+                    if (p.jumlahMustahik > 0) {
+                        appState.dist.list.push({ id: 'legacy-1', rt: '-', rw: '-', kk: p.jumlahMustahik, berasPerKk: p.berasPerMustahik, total: p.totalDidistribusikan, timestamp: p.tanggalFinalisasi || Date.now() });
+                    }
+                } else {
+                    appState.dist = p;
+                }
+            }
+
+            applySettingsToUI();
+            navigate('dashboard');
+            
+            // Watch for Input form changes
+            document.getElementById('inputJiwa').addEventListener('input', autoCalculateInput);
+            document.getElementById('inputBeras').addEventListener('input', checkCustomValue);
+            document.getElementById('inputUang').addEventListener('input', checkCustomValue);
+        }
+
+        function saveToStorage(key, data) {
+            localStorage.setItem(key, JSON.stringify(data));
+        }
+
+        function formatRp(angka) {
+            return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(angka);
+        }
+
+        function formatKg(angka) {
+            return parseFloat(angka.toFixed(2)).toLocaleString('id-ID') + ' kg';
+        }
+
+        // --- STREAMING_CHUNK:UI Navigation and Toast Logic... ---
+        function navigate(pageId) {
+            appState.currentPage = pageId;
+            
+            // Hide all pages
+            document.querySelectorAll('.page').forEach(el => el.classList.remove('active'));
+            document.getElementById('page-' + pageId).classList.add('active');
+            
+            // Update Sidebar styles
+            document.querySelectorAll('.nav-btn').forEach(el => {
+                el.classList.remove('bg-primary-50', 'text-primary-700');
+                el.classList.add('text-gray-600');
+            });
+            const activeBtn = document.getElementById('nav-' + pageId);
+            if(activeBtn) {
+                activeBtn.classList.remove('text-gray-600');
+                activeBtn.classList.add('bg-primary-50', 'text-primary-700');
+            }
+
+            // Close sidebar on mobile
+            const sidebar = document.getElementById('sidebar');
+            if (!sidebar.classList.contains('-translate-x-full')) {
+                toggleSidebar();
+            }
+
+            // Update mobile header title
+            const titles = {
+                'dashboard': 'Dashboard', 'input': 'Input Zakat', 'data': 'Data Zakat',
+                'distribusi': 'Distribusi', 'laporan': 'Laporan', 'settings': 'Pengaturan'
+            };
+            document.getElementById('mobileHeaderTitle').innerText = titles[pageId];
+
+            // Render content based on page
+            if (pageId === 'dashboard') renderDashboard();
+            else if (pageId === 'input') resetInputForm();
+            else if (pageId === 'data') renderTabelData();
+            else if (pageId === 'distribusi') renderDistribusi();
+            else if (pageId === 'laporan') renderLaporan();
+        }
+
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('sidebarOverlay');
+            
+            if (sidebar.classList.contains('-translate-x-full')) {
+                sidebar.classList.remove('-translate-x-full');
+                overlay.classList.remove('hidden');
+            } else {
+                sidebar.classList.add('-translate-x-full');
+                overlay.classList.add('hidden');
+            }
+        }
+
+        function showToast(msg, type = 'success') {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toastIcon');
+            document.getElementById('toastMsg').innerText = msg;
+            
+            toast.className = 'fixed bottom-5 right-5 z-50 flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg font-medium text-sm transition-all duration-300';
+            
+            if (type === 'success') {
+                toast.classList.add('bg-gray-900', 'text-white');
+                icon.className = 'ph-bold ph-check-circle text-green-400 text-xl';
+            } else if (type === 'error') {
+                toast.classList.add('bg-red-500', 'text-white');
+                icon.className = 'ph-bold ph-warning-circle text-white text-xl';
+            } else {
+                toast.classList.add('bg-blue-500', 'text-white');
+                icon.className = 'ph-bold ph-info text-white text-xl';
+            }
+            
+            toast.style.transform = 'translateY(0)';
+            toast.style.opacity = '1';
+            
+            setTimeout(() => {
+                toast.style.transform = 'translateY(20px)';
+                toast.style.opacity = '0';
+            }, 3000);
+        }
+
+        // --- STREAMING_CHUNK:Calculation Logic... ---
+        function getTotals() {
+            let totalMuzaki = appState.data.length;
+            let totalJiwa = 0;
+            let totalBeras = 0;
+            let totalUang = 0;
+
+            appState.data.forEach(item => {
+                totalJiwa += item.jiwa;
+                if (item.jenis === 'beras') totalBeras += item.jumlahBeras;
+                if (item.jenis === 'uang') totalUang += item.nominalUang;
+            });
+
+            // Konversi uang ke beras: (Total Uang / Nominal Default per Jiwa) * Beras Default per Jiwa
+            const s = appState.settings;
+            let ekuivalenBerasDariUang = 0;
+            if (s.defaultUangPerJiwa > 0) {
+                ekuivalenBerasDariUang = (totalUang / s.defaultUangPerJiwa) * s.defaultBerasPerJiwa;
+            }
+
+            let totalEkuivalenKeseluruhan = totalBeras + ekuivalenBerasDariUang;
+
+            return {
+                muzaki: totalMuzaki,
+                jiwa: totalJiwa,
+                beras: totalBeras,
+                uang: totalUang,
+                ekuivalenUang: ekuivalenBerasDariUang,
+                totalEkuivalenKeseluruhan: totalEkuivalenKeseluruhan
+            };
+        }
+
+        function getDistTotals() {
+            let totalMustahik = 0;
+            let totalBeras = 0;
+            if(appState.dist.list) {
+                appState.dist.list.forEach(item => {
+                    totalMustahik += item.kk;
+                    totalBeras += item.total;
+                });
+            }
+            return { totalMustahik, totalBeras };
+        }
+
+        // --- STREAMING_CHUNK:Dashboard Rendering... ---
+        function renderDashboard() {
+            const t = getTotals();
+            const dTotals = getDistTotals();
+            
+            document.getElementById('dashMuzaki').innerText = t.muzaki;
+            document.getElementById('dashJiwa').innerText = t.jiwa;
+            document.getElementById('dashBeras').innerText = formatKg(t.beras);
+            document.getElementById('dashUang').innerText = formatRp(t.uang);
+            
+            document.getElementById('dashEkuivalen').innerHTML = `${parseFloat(t.totalEkuivalenKeseluruhan.toFixed(2)).toLocaleString('id-ID')} <span class="text-xl font-medium text-gray-500">kg</span>`;
+
+            // Distribusi Stats
+            document.getElementById('dashDistribusi').innerText = formatKg(dTotals.totalBeras);
+            document.getElementById('dashMustahik').innerText = dTotals.totalMustahik;
+            
+            const sisa = Math.max(0, t.totalEkuivalenKeseluruhan - dTotals.totalBeras);
+            document.getElementById('dashSisa').innerText = formatKg(sisa);
+
+            const statBadge = document.getElementById('dashStatusDist');
+            if (appState.dist.isFinalized) {
+                statBadge.className = 'text-xs font-semibold mt-1 inline-block px-2.5 py-1 rounded-md bg-emerald-100 text-emerald-700';
+                statBadge.innerText = 'Sudah Final';
+            } else {
+                statBadge.className = 'text-xs font-semibold mt-1 inline-block px-2.5 py-1 rounded-md bg-amber-100 text-amber-700';
+                statBadge.innerText = 'Belum Final';
+            }
+
+            // Render mini list in dashboard
+            const tbodyDash = document.getElementById('dashListDistribusi');
+            tbodyDash.innerHTML = '';
+            if (!appState.dist.list || appState.dist.list.length === 0) {
+                tbodyDash.innerHTML = '<tr><td colspan="3" class="py-2 text-gray-400 italic text-center text-sm">Belum ada data wilayah</td></tr>';
+            } else {
+                appState.dist.list.forEach(item => {
+                    tbodyDash.innerHTML += `
+                        <tr class="border-b border-gray-50 last:border-0 hover:bg-gray-50 transition-colors">
+                            <td class="py-2 px-1 font-medium text-gray-700">RT ${item.rt}/RW ${item.rw}</td>
+                            <td class="py-2 px-1 text-center text-gray-500">${item.kk} KK</td>
+                            <td class="py-2 px-1 text-right font-medium text-primary-600">${formatKg(item.total)}</td>
+                        </tr>
+                    `;
+                });
+            }
+        }
+
+        // --- STREAMING_CHUNK:Input Zakat Form Logic... ---
+        function toggleJenisZakat() {
+            const jenis = document.getElementById('inputJenis').value;
+            const areaBeras = document.getElementById('areaBeras');
+            const areaUang = document.getElementById('areaUang');
+            
+            if (jenis === 'beras') {
+                areaBeras.classList.remove('hidden');
+                areaUang.classList.add('hidden');
+            } else {
+                areaBeras.classList.add('hidden');
+                areaUang.classList.remove('hidden');
+            }
+            autoCalculateInput();
+        }
+
+        function autoCalculateInput() {
+            const jiwa = parseInt(document.getElementById('inputJiwa').value) || 0;
+            const jenis = document.getElementById('inputJenis').value;
+            const s = appState.settings;
+            
+            if (jiwa > 0) {
+                if (jenis === 'beras') {
+                    const totalDefault = parseFloat((jiwa * s.defaultBerasPerJiwa).toFixed(2));
+                    document.getElementById('inputBeras').value = totalDefault;
+                    document.getElementById('customBadgeBeras').classList.add('hidden');
+                } else {
+                    const totalDefault = jiwa * s.defaultUangPerJiwa;
+                    document.getElementById('inputUang').value = totalDefault;
+                    document.getElementById('customBadgeUang').classList.add('hidden');
+                }
+            } else {
+                document.getElementById('inputBeras').value = '';
+                document.getElementById('inputUang').value = '';
+                document.getElementById('customBadgeBeras').classList.add('hidden');
+                document.getElementById('customBadgeUang').classList.add('hidden');
+            }
+        }
+
+        function checkCustomValue(e) {
+            const id = e.target.id;
+            const jiwa = parseInt(document.getElementById('inputJiwa').value) || 0;
+            const s = appState.settings;
+            
+            if (jiwa > 0) {
+                if (id === 'inputBeras') {
+                    const val = parseFloat(e.target.value) || 0;
+                    const defaultVal = parseFloat((jiwa * s.defaultBerasPerJiwa).toFixed(2));
+                    if(val !== defaultVal) document.getElementById('customBadgeBeras').classList.remove('hidden');
+                    else document.getElementById('customBadgeBeras').classList.add('hidden');
+                } else if (id === 'inputUang') {
+                    const val = parseFloat(e.target.value) || 0;
+                    const defaultVal = jiwa * s.defaultUangPerJiwa;
+                    if(val !== defaultVal) document.getElementById('customBadgeUang').classList.remove('hidden');
+                    else document.getElementById('customBadgeUang').classList.add('hidden');
+                }
+            }
+        }
+
+        function resetInputForm() {
+            document.getElementById('formInput').reset();
+            document.getElementById('inputJenis').value = 'beras';
+            document.getElementById('hintBeras').innerText = `Berdasarkan standar: ${appState.settings.defaultBerasPerJiwa} kg/jiwa`;
+            document.getElementById('hintUang').innerText = `Berdasarkan standar: ${formatRp(appState.settings.defaultUangPerJiwa)}/jiwa`;
+            document.getElementById('customBadgeBeras').classList.add('hidden');
+            document.getElementById('customBadgeUang').classList.add('hidden');
+            toggleJenisZakat();
+        }
+
+        function simpanTransaksi(e) {
+            e.preventDefault();
+            
+            const nama = document.getElementById('inputNama').value.trim();
+            const jiwa = parseInt(document.getElementById('inputJiwa').value);
+            const jenis = document.getElementById('inputJenis').value;
+            
+            if (!nama || jiwa <= 0) return showToast('Data tidak valid!', 'error');
+
+            const item = {
+                id: Date.now().toString(),
+                nama: nama,
+                jiwa: jiwa,
+                jenis: jenis,
+                jumlahBeras: 0,
+                nominalUang: 0,
+                timestamp: Date.now()
+            };
+
+            if (jenis === 'beras') {
+                const beras = parseFloat(document.getElementById('inputBeras').value);
+                if (beras < 0 || isNaN(beras)) return showToast('Jumlah beras tidak valid!', 'error');
+                item.jumlahBeras = beras;
+            } else {
+                const uang = parseInt(document.getElementById('inputUang').value);
+                if (uang < 0 || isNaN(uang)) return showToast('Nominal uang tidak valid!', 'error');
+                item.nominalUang = uang;
+            }
+
+            appState.data.unshift(item); // Add to beginning
+            saveToStorage(STORAGE_DATA, appState.data);
+            
+            showToast('Zakat berhasil disimpan!');
+            resetInputForm();
+        }
+
+        // --- STREAMING_CHUNK:Data Table & Smart Excel Logic... ---
+        function renderTabelData() {
+            const tbody = document.getElementById('tableData');
+            const emptyState = document.getElementById('emptyDataZakat');
+            
+            tbody.innerHTML = '';
+            
+            if (appState.data.length === 0) {
+                tbody.parentElement.parentElement.classList.add('hidden'); // hide table wrap
+                emptyState.classList.remove('hidden');
+                emptyState.classList.add('flex');
+            } else {
+                tbody.parentElement.parentElement.classList.remove('hidden');
+                emptyState.classList.add('hidden');
+                emptyState.classList.remove('flex');
+                
+                appState.data.forEach((item, index) => {
+                    const tr = document.createElement('tr');
+                    tr.className = "hover:bg-gray-50/50 transition-colors";
+                    
+                    const badgeClass = item.jenis === 'beras' ? 'bg-emerald-100 text-emerald-700' : 'bg-indigo-100 text-indigo-700';
+                    const iconJenis = item.jenis === 'beras' ? '🌾 Beras' : '💵 Uang';
+                    
+                    tr.innerHTML = `
+                        <td class="py-3 px-4 text-gray-500">${index + 1}</td>
+                        <td class="py-3 px-4 font-medium text-gray-800">${item.nama}</td>
+                        <td class="py-3 px-4 text-center">${item.jiwa}</td>
+                        <td class="py-3 px-4"><span class="px-2 py-1 rounded-md text-xs font-semibold ${badgeClass}">${iconJenis}</span></td>
+                        <td class="py-3 px-4 text-right font-medium text-gray-700">${item.jenis === 'beras' ? formatKg(item.jumlahBeras) : '-'}</td>
+                        <td class="py-3 px-4 text-right font-medium text-gray-700">${item.jenis === 'uang' ? formatRp(item.nominalUang) : '-'}</td>
+                        <td class="py-3 px-4 text-center">
+                            <button onclick="konfirmasiHapusData('${item.id}')" class="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition-colors" title="Hapus">
+                                <i class="ph-bold ph-trash text-lg"></i>
+                            </button>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            }
+        }
+
+        function konfirmasiHapusData(id) {
+            showConfirm('Hapus Data Zakat', 'Yakin ingin menghapus data ini?', () => {
+                appState.data = appState.data.filter(d => d.id !== id);
+                saveToStorage(STORAGE_DATA, appState.data);
+                renderTabelData();
+                showToast('Data berhasil dihapus');
+            });
+        }
+
+        function handleExcelImport(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, {type: 'array'});
+                    const firstSheetName = workbook.SheetNames[0];
+                    const worksheet = workbook.Sheets[firstSheetName];
+                    
+                    // Baca sheet menjadi array of arrays (bukan object, agar mudah di-scan)
+                    const rawJson = XLSX.utils.sheet_to_json(worksheet, {header: 1}); 
+                    
+                    let dataMulaiIndex = -1;
+                    let colMap = { nama: -1, jiwa: -1, beras: -1, uang: -1 };
+
+                    // Smart Scanner: Cari baris mana yang punya kolom Nama dan Jiwa
+                    for (let i = 0; i < rawJson.length; i++) {
+                        const row = rawJson[i];
+                        if(!row) continue;
+                        
+                        let tempColMap = { nama: -1, jiwa: -1, beras: -1, uang: -1 };
+                        let foundTarget = 0;
+
+                        row.forEach((cell, colIndex) => {
+                            if(typeof cell === 'string') {
+                                const lower = cell.toLowerCase().trim();
+                                if(lower.includes('nama')) { tempColMap.nama = colIndex; foundTarget++; }
+                                else if(lower.includes('jiwa')) { tempColMap.jiwa = colIndex; foundTarget++; }
+                                else if(lower.includes('beras')) { tempColMap.beras = colIndex; }
+                                else if(lower.includes('uang') || lower.includes('nominal')) { tempColMap.uang = colIndex; }
+                            }
+                        });
+
+                        // Jika dalam baris tersebut ada kata "nama" DAN "jiwa", jadikan itu Header patokan
+                        if(foundTarget >= 2) {
+                            colMap = tempColMap;
+                            dataMulaiIndex = i + 1; // Data dimulai dari baris selanjutnya
+                            break;
+                        }
+                    }
+
+                    if(dataMulaiIndex === -1) {
+                        return showToast('Format tidak dikenali. Pastikan ada kolom "Nama" & "Jiwa"', 'error');
+                    }
+
+                    const settings = appState.settings;
+                    let successCount = 0;
+
+                    // Eksekusi penarikan data dari baris yang ditemukan sampai akhir
+                    for (let i = dataMulaiIndex; i < rawJson.length; i++) {
+                        const row = rawJson[i];
+                        if(!row || !row[colMap.nama]) continue; // Skip jika kosong atau tidak ada nama
+
+                        const nama = String(row[colMap.nama]).trim();
+                        const jiwa = parseInt(row[colMap.jiwa]) || 1;
+                        let beras = colMap.beras !== -1 ? parseFloat(row[colMap.beras]) : NaN;
+                        let uang = colMap.uang !== -1 ? parseInt(row[colMap.uang]) : NaN;
+
+                        if(!nama) continue;
+
+                        const item = {
+                            id: Date.now().toString() + Math.random().toString(36).substr(2, 5),
+                            nama: nama,
+                            jiwa: jiwa,
+                            jenis: 'beras',
+                            jumlahBeras: 0,
+                            nominalUang: 0,
+                            timestamp: Date.now()
+                        };
+
+                        // Logic Prioritas Penentuan Jenis Zakat
+                        if (!isNaN(uang) && uang > 0) {
+                            item.jenis = 'uang';
+                            item.nominalUang = uang;
+                        } else if (!isNaN(beras) && beras > 0) {
+                            item.jenis = 'beras';
+                            item.jumlahBeras = beras;
+                        } else {
+                            // Jika Beras dan Uang kosong, jadikan Beras default
+                            item.jenis = 'beras';
+                            item.jumlahBeras = jiwa * settings.defaultBerasPerJiwa;
+                        }
+
+                        appState.data.push(item);
+                        successCount++;
+                    }
+
+                    if (successCount > 0) {
+                        saveToStorage(STORAGE_DATA, appState.data);
+                        renderTabelData();
+                        showToast(`Berhasil import ${successCount} data dari Excel`);
+                    } else {
+                        showToast('Tidak ada data yang valid untuk diimport', 'error');
+                    }
+                } catch (error) {
+                    console.error(error);
+                    showToast('Gagal membaca file Excel', 'error');
+                }
+                event.target.value = ''; // Reset input
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        // --- STREAMING_CHUNK:Distribusi Logic... ---
+        function renderDistribusi() {
+            const t = getTotals();
+            const totalStok = t.totalEkuivalenKeseluruhan;
+            const dTotals = getDistTotals();
+            const sisaStok = totalStok - dTotals.totalBeras;
+            
+            document.getElementById('distTotalBeras').innerText = formatKg(totalStok);
+            document.getElementById('distSisaBeras').innerText = formatKg(sisaStok);
+            document.getElementById('distTotalDibagikan').innerText = formatKg(dTotals.totalBeras);
+            document.getElementById('distCountLabel').innerText = `${appState.dist.list.length} Wilayah`;
+            
+            if(!document.getElementById('distBerasPerMustahik').value) {
+                document.getElementById('distBerasPerMustahik').value = appState.settings.defaultBerasPerMustahik;
+            }
+            
+            const btnTambah = document.getElementById('btnTambahDistribusi');
+            const btnFinal = document.getElementById('btnFinalisasi');
+            const btnBatal = document.getElementById('btnBatalFinalisasi');
+            const formInputs = document.querySelectorAll('#formDistribusi input');
+            
+            if (appState.dist.isFinalized) {
+                btnFinal.disabled = true;
+                btnFinal.classList.replace('bg-primary-600', 'bg-gray-300');
+                btnFinal.classList.replace('hover:bg-primary-700', 'cursor-not-allowed');
+                btnFinal.innerHTML = '<i class="ph-bold ph-lock-key mr-2"></i> Terkunci';
+                btnBatal.classList.remove('hidden');
+                btnBatal.classList.add('flex');
+                
+                btnTambah.disabled = true;
+                btnTambah.classList.replace('bg-indigo-600', 'bg-gray-300');
+                btnTambah.classList.replace('hover:bg-indigo-700', 'cursor-not-allowed');
+                formInputs.forEach(input => input.disabled = true);
+            } else {
+                btnFinal.disabled = appState.dist.list.length === 0;
+                btnFinal.className = `flex-1 sm:flex-none ${appState.dist.list.length === 0 ? 'bg-gray-300 cursor-not-allowed' : 'bg-primary-600 hover:bg-primary-700'} text-white px-6 py-3 rounded-xl font-medium transition-colors shadow-sm flex justify-center items-center`;
+                btnFinal.innerHTML = '<i class="ph-bold ph-check-circle mr-2"></i> Kunci & Finalisasi';
+                btnBatal.classList.add('hidden');
+                btnBatal.classList.remove('flex');
+                
+                btnTambah.disabled = false;
+                btnTambah.classList.replace('bg-gray-300', 'bg-indigo-600');
+                btnTambah.classList.replace('cursor-not-allowed', 'hover:bg-indigo-700');
+                formInputs.forEach(input => input.disabled = false);
+            }
+
+            renderTabelDistribusi();
+        }
+
+        function renderTabelDistribusi() {
+            const tbody = document.getElementById('tableDistribusi');
+            const emptyState = document.getElementById('emptyDistribusi');
+            
+            tbody.innerHTML = '';
+            
+            if (appState.dist.list.length === 0) {
+                tbody.parentElement.classList.add('hidden');
+                emptyState.classList.remove('hidden');
+                emptyState.classList.add('flex');
+            } else {
+                tbody.parentElement.classList.remove('hidden');
+                emptyState.classList.add('hidden');
+                emptyState.classList.remove('flex');
+                
+                appState.dist.list.forEach((item, index) => {
+                    const tr = document.createElement('tr');
+                    tr.className = "hover:bg-gray-50/50 transition-colors";
+                    
+                    tr.innerHTML = `
+                        <td class="py-3 px-4 text-gray-500">${index + 1}</td>
+                        <td class="py-3 px-4 font-medium text-gray-800">RT ${item.rt} / RW ${item.rw}</td>
+                        <td class="py-3 px-4 text-center">${item.kk}</td>
+                        <td class="py-3 px-4 text-right">${formatKg(item.berasPerKk)}</td>
+                        <td class="py-3 px-4 text-right font-semibold text-primary-600">${formatKg(item.total)}</td>
+                        <td class="py-3 px-4 text-center">
+                            <button onclick="hapusDistribusi('${item.id}')" ${appState.dist.isFinalized ? 'disabled class="p-1.5 text-gray-300 cursor-not-allowed"' : 'class="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition-colors"'} title="Hapus">
+                                <i class="ph-bold ph-trash text-lg"></i>
+                            </button>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            }
+        }
+
+        function tambahDistribusi(e) {
+            e.preventDefault();
+            if (appState.dist.isFinalized) return;
+            
+            const rt = document.getElementById('distRT').value.trim();
+            const rw = document.getElementById('distRW').value.trim();
+            const kk = parseInt(document.getElementById('distMustahik').value) || 0;
+            const berasPerKk = parseFloat(document.getElementById('distBerasPerMustahik').value) || 0;
+            const total = kk * berasPerKk;
+            
+            const t = getTotals();
+            const dTotals = getDistTotals();
+            const sisaStok = t.totalEkuivalenKeseluruhan - dTotals.totalBeras;
+            
+            if (total > sisaStok) {
+                return showToast(`Gagal: Stok tersisa hanya ${formatKg(sisaStok)}`, 'error');
+            }
+            
+            appState.dist.list.push({
+                id: Date.now().toString(),
+                rt, rw, kk, berasPerKk, total, timestamp: Date.now()
+            });
+            saveToStorage(STORAGE_DIST, appState.dist);
+            
+            document.getElementById('formDistribusi').reset();
+            document.getElementById('distBerasPerMustahik').value = appState.settings.defaultBerasPerMustahik;
+            document.getElementById('distRT').focus();
+            
+            renderDistribusi();
+            showToast('Data wilayah ditambahkan');
+        }
+
+        function hapusDistribusi(id) {
+            if (appState.dist.isFinalized) return;
+            showConfirm('Hapus Distribusi', 'Hapus data wilayah ini?', () => {
+                appState.dist.list = appState.dist.list.filter(d => d.id !== id);
+                saveToStorage(STORAGE_DIST, appState.dist);
+                renderDistribusi();
+            });
+        }
+
+        function handleFinalisasi() {
+            if(appState.dist.list.length === 0) return showToast('Belum ada data distribusi', 'error');
+            showConfirm('Finalisasi Distribusi', 'Kunci daftar distribusi ini?', () => {
+                appState.dist.isFinalized = true;
+                appState.dist.tanggalFinalisasi = Date.now();
+                saveToStorage(STORAGE_DIST, appState.dist);
+                showToast('Distribusi berhasil dikunci');
+                renderDistribusi();
+            });
+        }
+
+        function batalFinalisasi() {
+            showConfirm('Batal Finalisasi', 'Buka kembali data distribusi untuk diedit?', () => {
+                appState.dist.isFinalized = false;
+                appState.dist.tanggalFinalisasi = null;
+                saveToStorage(STORAGE_DIST, appState.dist);
+                showToast('Finalisasi dibatalkan', 'info');
+                renderDistribusi();
+            });
+        }
+
+        // --- STREAMING_CHUNK:Laporan & Export Features... ---
+        function renderLaporan() {
+            const t = getTotals();
+            const dTotals = getDistTotals();
+            
+            document.getElementById('lapMuzaki').innerText = t.muzaki;
+            document.getElementById('lapJiwa').innerText = t.jiwa;
+            document.getElementById('lapBeras').innerText = formatKg(t.beras);
+            document.getElementById('lapUang').innerText = formatRp(t.uang);
+            document.getElementById('lapEkuivalen').innerText = formatKg(t.totalEkuivalenKeseluruhan);
+
+            document.getElementById('lapStok').innerText = formatKg(t.totalEkuivalenKeseluruhan);
+            document.getElementById('lapMustahik').innerText = dTotals.totalMustahik;
+            document.getElementById('lapDistribusi').innerText = formatKg(dTotals.totalBeras);
+            
+            const sisa = Math.max(0, t.totalEkuivalenKeseluruhan - dTotals.totalBeras);
+            document.getElementById('lapSisa').innerText = formatKg(sisa);
+            
+            const tbodyLap = document.getElementById('lapTableDistribusi');
+            tbodyLap.innerHTML = '';
+            if (!appState.dist.list || appState.dist.list.length === 0) {
+                tbodyLap.innerHTML = '<tr><td colspan="4" class="py-4 text-center text-gray-500 italic">Belum ada data</td></tr>';
+            } else {
+                appState.dist.list.forEach(item => {
+                    tbodyLap.innerHTML += `
+                        <tr>
+                            <td class="py-2 px-4 border-b">RT ${item.rt} / RW ${item.rw}</td>
+                            <td class="py-2 px-4 border-b text-center">${item.kk}</td>
+                            <td class="py-2 px-4 border-b text-right">${formatKg(item.berasPerKk)}</td>
+                            <td class="py-2 px-4 border-b text-right font-medium text-gray-800">${formatKg(item.total)}</td>
+                        </tr>
+                    `;
+                });
+            }
+
+            const statFinal = document.getElementById('lapStatusFinal');
+            if (appState.dist.isFinalized && appState.dist.tanggalFinalisasi) {
+                const date = new Date(appState.dist.tanggalFinalisasi).toLocaleDateString('id-ID', { year: 'numeric', month: 'long', day: 'numeric' });
+                statFinal.innerText = `*Distribusi difinalisasi pada ${date}`;
+            } else {
+                statFinal.innerText = '*Data distribusi belum difinalisasi (Masih Draft)';
+            }
+        }
+
+        function exportPDF() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            const t = getTotals();
+            const s = appState.settings;
+            const dTotals = getDistTotals();
+            
+            doc.setFontSize(14);
+            doc.setFont("helvetica", "bold");
+            doc.text("LAPORAN PENERIMAAN DAN DISTRIBUSI ZAKAT FITRAH", 105, 15, null, null, "center");
+            doc.setFontSize(12);
+            doc.text(s.masjidName.toUpperCase(), 105, 22, null, null, "center");
+            doc.setFontSize(10);
+            doc.setFont("helvetica", "normal");
+            doc.text(`Periode: ${s.periodHijriah} / ${s.periodMasehi} M`, 105, 28, null, null, "center");
+            doc.line(14, 32, 196, 32);
+
+            // A
+            doc.setFontSize(11); doc.setFont("helvetica", "bold"); doc.text("A. REKAPITULASI PENERIMAAN", 14, 42);
+            doc.setFontSize(10); doc.setFont("helvetica", "normal");
+            const y1 = 50;
+            doc.text(`Total Muzaki / Keluarga : ${t.muzaki}`, 14, y1);
+            doc.text(`Total Jiwa            : ${t.jiwa}`, 14, y1 + 6);
+            doc.text(`Total Zakat Beras     : ${formatKg(t.beras)}`, 14, y1 + 12);
+            doc.text(`Total Zakat Uang      : ${formatRp(t.uang)}`, 14, y1 + 18);
+            doc.setFont("helvetica", "bold");
+            doc.text(`Total Ekuivalen Beras : ${formatKg(t.totalEkuivalenKeseluruhan)}`, 14, y1 + 26);
+
+            // B
+            doc.setFontSize(11); doc.text("B. REKAPITULASI DISTRIBUSI", 120, 42);
+            doc.setFontSize(10); doc.setFont("helvetica", "normal");
+            doc.text(`Total Beras Tersedia  : ${formatKg(t.totalEkuivalenKeseluruhan)}`, 120, y1);
+            doc.text(`Jumlah KK / Mustahik  : ${dTotals.totalMustahik} KK`, 120, y1 + 6);
+            doc.text(`Total Didistribusikan : ${formatKg(dTotals.totalBeras)}`, 120, y1 + 12);
+            const sisa = Math.max(0, t.totalEkuivalenKeseluruhan - dTotals.totalBeras);
+            doc.setFont("helvetica", "bold"); doc.text(`Sisa Beras Tersedia   : ${formatKg(sisa)}`, 120, y1 + 20);
+
+            // C
+            doc.setFontSize(11); doc.text("C. RINCIAN PENERIMAAN ZAKAT", 14, y1 + 35);
+            const tableData = appState.data.map((item, i) => [
+                i + 1, item.nama, item.jiwa, item.jenis === 'beras' ? 'Beras' : 'Uang',
+                item.jenis === 'beras' ? item.jumlahBeras + ' kg' : '-',
+                item.jenis === 'uang' ? formatRp(item.nominalUang) : '-'
+            ]);
+            doc.autoTable({
+                startY: y1 + 40,
+                head: [['No', 'Nama Muzaki', 'Jiwa', 'Jenis', 'Beras', 'Uang']],
+                body: tableData, theme: 'grid', styles: { fontSize: 9 }, headStyles: { fillColor: [21, 128, 61] }
+            });
+            
+            // D
+            let finalY = doc.lastAutoTable.finalY + 10;
+            doc.setFontSize(11); doc.setFont("helvetica", "bold"); doc.text("D. RINCIAN DISTRIBUSI WILAYAH", 14, finalY);
+            const tableDistData = appState.dist.list.map((item, i) => [
+                i + 1, `RT ${item.rt} / RW ${item.rw}`, item.kk, item.berasPerKk + ' kg', item.total + ' kg'
+            ]);
+            doc.autoTable({
+                startY: finalY + 5,
+                head: [['No', 'Wilayah (RT/RW)', 'Jumlah KK', 'Beras per KK', 'Total Beras']],
+                body: tableDistData, theme: 'grid', styles: { fontSize: 9 }, headStyles: { fillColor: [67, 56, 202] }
+            });
+
+            // Signatures
+            finalY = doc.lastAutoTable.finalY || 150;
+            if(finalY > 250) { doc.addPage(); finalY = 20; }
+            doc.text("Mengetahui,", 140, finalY + 20);
+            doc.text(`..........., ........................ ${s.periodMasehi}`, 140, finalY + 15);
+            doc.text("Ketua Panitia Zakat", 140, finalY + 25);
+            doc.text("(____________________)", 140, finalY + 45);
+
+            doc.save(`Laporan_Zakat_${s.masjidName.replace(/\s+/g, '_')}_${s.periodHijriah}.pdf`);
+            showToast('PDF berhasil di-generate');
+        }
+
+        function exportExcel() {
+            const t = getTotals();
+            const s = appState.settings;
+            const dTotals = getDistTotals();
+            const sisa = Math.max(0, t.totalEkuivalenKeseluruhan - dTotals.totalBeras);
+
+            const rawData = appState.data.map((item, i) => ({
+                "No": i + 1, "Nama Muzaki": item.nama, "Jumlah Jiwa": item.jiwa, "Jenis Zakat": item.jenis.toUpperCase(),
+                "Jumlah Beras (kg)": item.jenis === 'beras' ? item.jumlahBeras : 0,
+                "Nominal Uang (Rp)": item.jenis === 'uang' ? item.nominalUang : 0,
+                "Waktu Catat": new Date(item.timestamp).toLocaleString('id-ID')
+            }));
+            
+            const distData = appState.dist.list.map((item, i) => ({
+                "No": i + 1, "RT": item.rt, "RW": item.rw, "Jumlah KK (Mustahik)": item.kk, "Beras per KK (kg)": item.berasPerKk, "Total Beras (kg)": item.total
+            }));
+
+            const rekapData = [
+                {"Parameter": "Nama Masjid", "Nilai": s.masjidName},
+                {"Parameter": "Periode", "Nilai": `${s.periodHijriah} / ${s.periodMasehi}`},
+                {"Parameter": "", "Nilai": ""},
+                {"Parameter": "Total Muzaki/Keluarga", "Nilai": t.muzaki},
+                {"Parameter": "Total Jiwa", "Nilai": t.jiwa},
+                {"Parameter": "Total Beras (kg)", "Nilai": t.beras},
+                {"Parameter": "Total Uang (Rp)", "Nilai": t.uang},
+                {"Parameter": "Total Keseluruhan Ekuivalen Beras (kg)", "Nilai": parseFloat(t.totalEkuivalenKeseluruhan.toFixed(2))},
+                {"Parameter": "", "Nilai": ""},
+                {"Parameter": "Total KK/Mustahik", "Nilai": dTotals.totalMustahik},
+                {"Parameter": "Total Beras Didistribusikan (kg)", "Nilai": dTotals.totalBeras},
+                {"Parameter": "Sisa Beras (kg)", "Nilai": parseFloat(sisa.toFixed(2))}
+            ];
+
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rawData), "Penerimaan");
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(distData), "Distribusi Wilayah");
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rekapData), "Rekapitulasi");
+
+            XLSX.writeFile(wb, `Data_Zakat_${s.masjidName.replace(/\s+/g, '_')}_${s.periodHijriah}.xlsx`);
+            showToast('Excel berhasil di-export');
+        }
+
+        // --- STREAMING_CHUNK:Settings & Data Management... ---
+        function applySettingsToUI() {
+            const s = appState.settings;
+            document.getElementById('setMasjid').value = s.masjidName;
+            document.getElementById('setHijriah').value = s.periodHijriah;
+            document.getElementById('setMasehi').value = s.periodMasehi;
+            document.getElementById('setBeras').value = s.defaultBerasPerJiwa;
+            document.getElementById('setUang').value = s.defaultUangPerJiwa;
+            document.getElementById('setDistribusi').value = s.defaultBerasPerMustahik;
+            
+            // Dynamic texts
+            document.getElementById('sidebarMasjidName').innerText = s.masjidName;
+            document.getElementById('sidebarPeriod').innerText = `${s.periodHijriah} / ${s.periodMasehi} M`;
+            
+            document.getElementById('bannerMasjidName').innerText = s.masjidName;
+            document.getElementById('bannerPeriod').innerText = `${s.periodHijriah} / ${s.periodMasehi} M`;
+            
+            document.getElementById('lapMasjidName').innerText = s.masjidName;
+            document.getElementById('lapPeriod').innerText = `Periode: ${s.periodHijriah} / ${s.periodMasehi} M`;
+        }
+
+        function saveSettings() {
+            appState.settings = {
+                masjidName: document.getElementById('setMasjid').value || 'Masjid Al-Ikhlas',
+                periodHijriah: document.getElementById('setHijriah').value || '1448 H',
+                periodMasehi: parseInt(document.getElementById('setMasehi').value) || 2027,
+                defaultBerasPerJiwa: parseFloat(document.getElementById('setBeras').value) || 2.5,
+                defaultUangPerJiwa: parseInt(document.getElementById('setUang').value) || 45000,
+                defaultBerasPerMustahik: parseFloat(document.getElementById('setDistribusi').value) || 2.5
+            };
+            saveToStorage(STORAGE_SETTINGS, appState.settings);
+            applySettingsToUI();
+            showToast('Pengaturan berhasil disimpan');
+        }
+
+        function exportBackup() {
+            const backupData = {
+                settings: appState.settings,
+                data: appState.data,
+                dist: appState.dist,
+                exportDate: new Date().toISOString()
+            };
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(backupData));
+            const downloadAnchorNode = document.createElement('a');
+            downloadAnchorNode.setAttribute("href",     dataStr);
+            downloadAnchorNode.setAttribute("download", `Backup_Zakat_${appState.settings.periodHijriah}.json`);
+            document.body.appendChild(downloadAnchorNode);
+            downloadAnchorNode.click();
+            downloadAnchorNode.remove();
+            showToast('Backup berhasil didownload');
+        }
+
+        function importBackup(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const importedData = JSON.parse(e.target.result);
+                    if (importedData.settings && importedData.data && importedData.dist) {
+                        showConfirm('Restore Data', 'Ini akan menimpa SEMUA data saat ini. Lanjutkan?', () => {
+                            appState.settings = importedData.settings;
+                            appState.data = importedData.data;
+                            appState.dist = importedData.dist;
+                            
+                            saveToStorage(STORAGE_SETTINGS, appState.settings);
+                            saveToStorage(STORAGE_DATA, appState.data);
+                            saveToStorage(STORAGE_DIST, appState.dist);
+                            
+                            applySettingsToUI();
+                            navigate('dashboard');
+                            showToast('Data berhasil direstore', 'success');
+                        });
+                    } else {
+                        showToast('Format file backup tidak valid', 'error');
+                    }
+                } catch (err) {
+                    showToast('Gagal membaca file backup', 'error');
+                }
+                event.target.value = '';
+            };
+            reader.readAsText(file);
+        }
+
+        function resetData() {
+            showConfirm('Reset Data Transaksi', 'PERHATIAN: Seluruh Transaksi & Distribusi akan dihapus permanen. Pengaturan akan tetap ada. YAKIN?', () => {
+                appState.data = [];
+                appState.dist = { isFinalized: false, list: [], tanggalFinalisasi: null };
+                saveToStorage(STORAGE_DATA, appState.data);
+                saveToStorage(STORAGE_DIST, appState.dist);
+                navigate('dashboard');
+                showToast('Semua data transaksi telah dihapus', 'info');
+            });
+        }
+
+        // Init on load
+        window.onload = initApp;
+
+    </script>
+</body>
+</html>
