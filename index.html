@@ -2,284 +2,343 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Sistem Pencatatan Zakat Fitrah</title>
     
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Phosphor Icons -->
-    <script src="https://unpkg.com/@phosphor-icons/web"></script>
-    <!-- jsPDF for PDF generation -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
-    <!-- SheetJS for Excel export -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-
     <script>
         tailwind.config = {
             theme: {
                 extend: {
-                    fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
-                    },
-                    colors: {
-                        primary: {
-                            50: '#f0fdf4',
-                            100: '#dcfce7',
-                            500: '#22c55e',
-                            600: '#16a34a',
-                            700: '#15803d',
-                        }
-                    }
+                    colors: { primary: { 50: '#f0fdf4', 100: '#dcfce7', 500: '#22c55e', 600: '#16a34a', 700: '#15803d' } },
+                    fontFamily: { sans: ['Inter', 'sans-serif'] }
                 }
             }
         }
     </script>
+    
+    <!-- Google Fonts: Inter -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <!-- SheetJS (Excel) -->
+    <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+    <!-- jsPDF & AutoTable -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
 
     <style>
         body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+        /* Hide scrollbar for cleaner UI */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
         .page { display: none; animation: fadeIn 0.3s ease-in-out; }
         .page.active { display: block; }
-        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
-        /* Hide scrollbar for Chrome, Safari and Opera */
-        .no-scrollbar::-webkit-scrollbar { display: none; }
-        /* Hide scrollbar for IE, Edge and Firefox */
-        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        /* Custom Input Number hiding arrows */
+        input[type="number"]::-webkit-inner-spin-button, 
+        input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+        input[type="number"] { -moz-appearance: textfield; }
         
-        /* Toast Animation */
-        .toast-enter { transform: translateY(100%); opacity: 0; }
-        .toast-enter-active { transform: translateY(0); opacity: 1; transition: all 300ms ease-out; }
-        .toast-exit { transform: translateY(0); opacity: 1; }
-        .toast-exit-active { transform: translateY(100%); opacity: 0; transition: all 300ms ease-in; }
+        /* Sidebar transition */
+        #sidebar { transition: transform 0.3s ease-in-out; }
     </style>
 </head>
-<body class="text-gray-800 antialiased overflow-hidden flex h-screen w-full">
+<body class="text-gray-800 antialiased overflow-hidden flex h-screen">
 
-    <!-- Sidebar Overlay (Mobile) -->
-    <div id="sidebarOverlay" class="fixed inset-0 bg-black bg-opacity-50 z-20 hidden lg:hidden transition-opacity" onclick="toggleSidebar()"></div>
+    <!-- Sidebar Overlay for mobile -->
+    <div id="sidebarOverlay" class="fixed inset-0 bg-gray-900 bg-opacity-50 z-40 hidden lg:hidden" onclick="toggleSidebar()"></div>
 
     <!-- Sidebar -->
-    <aside id="sidebar" class="bg-white w-64 h-full border-r border-gray-200 flex flex-col fixed inset-y-0 left-0 transform -translate-x-full lg:relative lg:translate-x-0 transition duration-200 ease-in-out z-30 shadow-lg lg:shadow-none">
-        <div class="h-16 flex items-center px-6 border-b border-gray-100">
-            <i class="ph-fill ph-moon-stars text-primary-600 text-2xl mr-2"></i>
-            <span class="text-lg font-bold text-gray-800 truncate" id="sidebarMasjidName">Zakat App</span>
+    <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 w-64 bg-white border-r border-gray-100 z-50 transform -translate-x-full lg:translate-x-0 flex flex-col shadow-xl lg:shadow-none h-full">
+        <div class="h-16 flex items-center px-6 border-b border-gray-50 flex-shrink-0 justify-between lg:justify-start">
+            <div class="flex items-center gap-2">
+                <div class="w-8 h-8 rounded-lg bg-primary-600 flex items-center justify-center text-white">
+                    <i class="ph-bold ph-hands-praying text-xl"></i>
+                </div>
+                <h1 class="font-bold text-lg tracking-tight text-gray-900">Zakat<span class="text-primary-600">Fitrah</span></h1>
+            </div>
+            <button onclick="toggleSidebar()" class="lg:hidden text-gray-500 hover:text-gray-700">
+                <i class="ph-bold ph-x text-xl"></i>
+            </button>
         </div>
-        <nav class="flex-1 px-4 py-6 space-y-1 overflow-y-auto no-scrollbar" id="mainNav">
-            <a href="#" onclick="navigate('dashboard')" class="nav-item flex items-center px-4 py-3 text-sm font-medium rounded-xl transition-colors bg-primary-50 text-primary-700" data-target="dashboard">
-                <i class="ph ph-squares-four text-lg mr-3"></i> Dashboard
-            </a>
-            <a href="#" onclick="navigate('input')" class="nav-item flex items-center px-4 py-3 text-sm font-medium rounded-xl text-gray-600 hover:bg-gray-50 transition-colors" data-target="input">
-                <i class="ph ph-plus-circle text-lg mr-3"></i> Input Zakat
-            </a>
-            <a href="#" onclick="navigate('data')" class="nav-item flex items-center px-4 py-3 text-sm font-medium rounded-xl text-gray-600 hover:bg-gray-50 transition-colors" data-target="data">
-                <i class="ph ph-list-dashes text-lg mr-3"></i> Data Zakat
-            </a>
-            <a href="#" onclick="navigate('distribusi')" class="nav-item flex items-center px-4 py-3 text-sm font-medium rounded-xl text-gray-600 hover:bg-gray-50 transition-colors" data-target="distribusi">
-                <i class="ph ph-package text-lg mr-3"></i> Distribusi
-            </a>
-            <a href="#" onclick="navigate('laporan')" class="nav-item flex items-center px-4 py-3 text-sm font-medium rounded-xl text-gray-600 hover:bg-gray-50 transition-colors" data-target="laporan">
-                <i class="ph ph-chart-bar text-lg mr-3"></i> Laporan
-            </a>
-            <a href="#" onclick="navigate('settings')" class="nav-item flex items-center px-4 py-3 text-sm font-medium rounded-xl text-gray-600 hover:bg-gray-50 transition-colors" data-target="settings">
-                <i class="ph ph-gear text-lg mr-3"></i> Pengaturan
-            </a>
-        </nav>
-        <div class="p-4 border-t border-gray-100 text-xs text-center text-gray-400">
-            Panitia Zakat Fitrah v1.0
+        
+        <div class="flex-1 overflow-y-auto py-4 px-3 space-y-1">
+            <p class="px-3 text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2 mt-4">Menu Utama</p>
+            <button onclick="navigate('dashboard')" id="nav-dashboard" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-gray-600 hover:bg-gray-50 hover:text-primary-600 transition-colors">
+                <i class="ph-bold ph-squares-four text-lg"></i> Dashboard
+            </button>
+            <button onclick="navigate('input')" id="nav-input" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-gray-600 hover:bg-gray-50 hover:text-primary-600 transition-colors">
+                <i class="ph-bold ph-plus-circle text-lg"></i> Input Zakat
+            </button>
+            <button onclick="navigate('data')" id="nav-data" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-gray-600 hover:bg-gray-50 hover:text-primary-600 transition-colors">
+                <i class="ph-bold ph-database text-lg"></i> Data Zakat
+            </button>
+            <button onclick="navigate('distribusi')" id="nav-distribusi" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-gray-600 hover:bg-gray-50 hover:text-primary-600 transition-colors">
+                <i class="ph-bold ph-package text-lg"></i> Distribusi
+            </button>
+            
+            <p class="px-3 text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2 mt-6">Administrasi</p>
+            <button onclick="navigate('laporan')" id="nav-laporan" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-gray-600 hover:bg-gray-50 hover:text-primary-600 transition-colors">
+                <i class="ph-bold ph-chart-bar text-lg"></i> Laporan
+            </button>
+            <button onclick="navigate('settings')" id="nav-settings" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-gray-600 hover:bg-gray-50 hover:text-primary-600 transition-colors">
+                <i class="ph-bold ph-gear text-lg"></i> Pengaturan
+            </button>
+        </div>
+        
+        <div class="p-4 border-t border-gray-50 flex-shrink-0">
+            <div class="bg-gray-50 rounded-xl p-3 flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full bg-primary-100 text-primary-600 flex items-center justify-center flex-shrink-0">
+                    <i class="ph-bold ph-mosque text-xl"></i>
+                </div>
+                <div class="overflow-hidden">
+                    <p class="text-sm font-semibold text-gray-800 truncate" id="sidebarMasjidName">Masjid</p>
+                    <p class="text-xs text-gray-500 truncate" id="sidebarPeriod">Periode</p>
+                </div>
+            </div>
         </div>
     </aside>
 
-    <div class="flex-1 flex flex-col h-full overflow-hidden w-full relative">
-        <!-- Header Mobile -->
-        <header class="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-4 lg:px-8 shadow-sm z-10">
-            <div class="flex items-center">
-                <button onclick="toggleSidebar()" class="lg:hidden text-gray-500 hover:text-gray-700 focus:outline-none p-2 -ml-2 rounded-lg">
-                    <i class="ph ph-list text-2xl"></i>
-                </button>
-                <h1 class="text-xl font-semibold text-gray-800 ml-2 lg:ml-0" id="pageTitle">Dashboard</h1>
+    <!-- Main Content -->
+    <main class="flex-1 flex flex-col h-full overflow-hidden bg-[#f8fafc]">
+        <!-- Mobile Header -->
+        <header class="lg:hidden h-16 bg-white border-b border-gray-100 flex items-center justify-between px-4 flex-shrink-0 shadow-sm z-10">
+            <div class="flex items-center gap-2">
+                <div class="w-8 h-8 rounded-lg bg-primary-600 flex items-center justify-center text-white">
+                    <i class="ph-bold ph-hands-praying text-lg"></i>
+                </div>
+                <h1 class="font-bold text-lg text-gray-800" id="mobileHeaderTitle">Dashboard</h1>
             </div>
-            <div class="flex items-center text-sm text-gray-500 font-medium">
-                <i class="ph ph-calendar-blank mr-1.5 text-lg"></i>
-                <span id="headerPeriod">1445 H</span>
-            </div>
+            <button onclick="toggleSidebar()" class="w-10 h-10 flex items-center justify-center rounded-lg bg-gray-50 text-gray-600 hover:bg-gray-100">
+                <i class="ph-bold ph-list text-xl"></i>
+            </button>
         </header>
 
-        <!-- Main Scrollable Area -->
-        <main class="flex-1 overflow-x-hidden overflow-y-auto p-4 pb-24 lg:p-8 lg:pb-8 w-full" id="mainContent">
+        <!-- Pages Container -->
+        <div class="flex-1 overflow-y-auto p-4 lg:p-8 pb-24 lg:pb-8">
             
-            <div id="page-dashboard" class="page active max-w-6xl mx-auto">
-                <!-- Banner Nama Masjid Dashboard -->
-                <div class="bg-gradient-to-r from-primary-600 to-primary-700 rounded-2xl p-6 md:p-8 text-white mb-8 shadow-sm flex flex-col md:flex-row items-center md:justify-between text-center md:text-left">
-                    <div>
-                        <h2 class="text-2xl md:text-3xl font-bold mb-1" id="dashMasjidName">Nama Masjid</h2>
-                        <p class="text-primary-100 text-sm md:text-base">Sistem Pencatatan dan Distribusi Zakat Fitrah</p>
+            <!-- DASHBOARD -->
+            <div id="page-dashboard" class="page max-w-6xl mx-auto space-y-6">
+                <!-- Banner Dashboard -->
+                <div class="bg-gradient-to-r from-primary-600 to-primary-800 rounded-2xl p-6 lg:p-8 text-white shadow-md flex flex-col md:flex-row justify-between items-center gap-4">
+                    <div class="text-center md:text-left">
+                        <h2 class="text-2xl lg:text-3xl font-bold mb-1" id="bannerMasjidName">Masjid Al-Ikhlas</h2>
+                        <p class="text-primary-100 flex items-center justify-center md:justify-start gap-2">
+                            <i class="ph ph-calendar-blank"></i> Laporan Zakat Fitrah <span id="bannerPeriod">1448 H / 2027 M</span>
+                        </p>
                     </div>
-                    <div class="mt-4 md:mt-0 bg-white/20 px-4 py-2 rounded-xl backdrop-blur-sm border border-white/20 flex items-center">
-                        <i class="ph ph-calendar-check mr-2 text-lg"></i>
-                        <span id="dashBannerPeriod" class="font-medium">Periode</span>
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-                    <!-- Cards -->
-                    <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center">
-                        <div class="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-2xl mr-4"><i class="ph-fill ph-users"></i></div>
-                        <div><p class="text-sm text-gray-500 font-medium">Total Muzaki</p><p class="text-2xl font-bold text-gray-800" id="dashMuzaki">0</p></div>
-                    </div>
-                    <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center">
-                        <div class="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-2xl mr-4"><i class="ph-fill ph-user"></i></div>
-                        <div><p class="text-sm text-gray-500 font-medium">Total Jiwa</p><p class="text-2xl font-bold text-gray-800" id="dashJiwa">0</p></div>
-                    </div>
-                    <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center">
-                        <div class="w-12 h-12 rounded-xl bg-green-50 text-green-600 flex items-center justify-center text-2xl mr-4"><i class="ph-fill ph-grains"></i></div>
-                        <div><p class="text-sm text-gray-500 font-medium">Zakat Beras</p><p class="text-2xl font-bold text-gray-800" id="dashBeras">0 kg</p></div>
-                    </div>
-                    <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center">
-                        <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-2xl mr-4"><i class="ph-fill ph-money"></i></div>
-                        <div><p class="text-sm text-gray-500 font-medium">Zakat Uang</p><p class="text-2xl font-bold text-gray-800" id="dashUang">Rp0</p></div>
+                    <div class="hidden md:flex bg-white/20 p-3 rounded-xl backdrop-blur-sm">
+                        <i class="ph-fill ph-mosque text-4xl text-white"></i>
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-6">
+                    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 flex flex-col">
+                        <div class="flex items-center gap-3 mb-3">
+                            <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center"><i class="ph-fill ph-users text-xl"></i></div>
+                            <h3 class="text-sm font-semibold text-gray-500 uppercase tracking-wider">Total Muzaki</h3>
+                        </div>
+                        <p class="text-3xl font-bold text-gray-800" id="dashMuzaki">0</p>
+                        <p class="text-xs text-gray-400 mt-2">Keluarga/Transaksi</p>
+                    </div>
+                    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 flex flex-col">
+                        <div class="flex items-center gap-3 mb-3">
+                            <div class="w-10 h-10 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center"><i class="ph-fill ph-user text-xl"></i></div>
+                            <h3 class="text-sm font-semibold text-gray-500 uppercase tracking-wider">Total Jiwa</h3>
+                        </div>
+                        <p class="text-3xl font-bold text-gray-800" id="dashJiwa">0</p>
+                        <p class="text-xs text-gray-400 mt-2">Orang</p>
+                    </div>
+                    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 flex flex-col">
+                        <div class="flex items-center gap-3 mb-3">
+                            <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><i class="ph-fill ph-grains text-xl"></i></div>
+                            <h3 class="text-sm font-semibold text-gray-500 uppercase tracking-wider">Zakat Beras</h3>
+                        </div>
+                        <p class="text-3xl font-bold text-gray-800" id="dashBeras">0 kg</p>
+                        <p class="text-xs text-gray-400 mt-2">Beras Fisik Diterima</p>
+                    </div>
+                    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 flex flex-col">
+                        <div class="flex items-center gap-3 mb-3">
+                            <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center"><i class="ph-fill ph-money text-xl"></i></div>
+                            <h3 class="text-sm font-semibold text-gray-500 uppercase tracking-wider">Zakat Uang</h3>
+                        </div>
+                        <p class="text-xl lg:text-2xl font-bold text-gray-800" id="dashUang">Rp0</p>
+                        <p class="text-xs text-gray-400 mt-2">Uang Diterima</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 pb-10">
                     <!-- Ekuivalen Card -->
-                    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 lg:p-6">
+                    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 lg:p-6 flex flex-col justify-center">
                         <div class="flex items-center justify-between mb-4">
                             <h3 class="text-base lg:text-lg font-semibold text-gray-800">Total Keseluruhan (Ekuivalen)</h3>
                             <div class="p-2 bg-yellow-50 text-yellow-600 rounded-lg"><i class="ph-fill ph-scales text-xl"></i></div>
                         </div>
                         <p class="text-xs lg:text-sm text-gray-500 mb-2">Total beras fisik + (Zakat Uang dikonversi ke Beras)</p>
-                        <p class="text-3xl lg:text-4xl font-bold text-gray-800" id="dashEkuivalen">0 <span class="text-lg lg:text-xl font-medium text-gray-500">kg</span></p>
+                        <p class="text-4xl font-bold text-gray-800" id="dashEkuivalen">0 <span class="text-xl font-medium text-gray-500">kg</span></p>
                     </div>
 
                     <!-- Distribusi Card -->
-                    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 lg:p-6">
+                    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 lg:p-6 flex flex-col">
                         <div class="flex items-center justify-between mb-4">
                             <h3 class="text-base lg:text-lg font-semibold text-gray-800">Status Distribusi</h3>
                             <div class="p-2 bg-purple-50 text-purple-600 rounded-lg"><i class="ph-fill ph-hand-heart text-xl"></i></div>
                         </div>
-                        <div class="grid grid-cols-2 gap-3 lg:gap-4">
+                        <div class="grid grid-cols-2 gap-3 lg:gap-4 mb-4">
                             <div>
-                                <p class="text-xs lg:text-sm text-gray-500">Didistribusikan</p>
+                                <p class="text-[11px] lg:text-xs text-gray-500">Didistribusikan</p>
                                 <p class="text-lg lg:text-xl font-bold text-gray-800" id="dashDistribusi">0 kg</p>
                             </div>
                             <div>
-                                <p class="text-xs lg:text-sm text-gray-500">Sisa Beras</p>
+                                <p class="text-[11px] lg:text-xs text-gray-500">Sisa Beras</p>
                                 <p class="text-lg lg:text-xl font-bold text-primary-600" id="dashSisa">0 kg</p>
                             </div>
                             <div>
-                                <p class="text-xs lg:text-sm text-gray-500">Jumlah Mustahik</p>
+                                <p class="text-[11px] lg:text-xs text-gray-500">Total KK (Mustahik)</p>
                                 <p class="text-lg lg:text-xl font-bold text-gray-800" id="dashMustahik">0</p>
                             </div>
                             <div>
-                                <p class="text-xs lg:text-sm text-gray-500">Status</p>
-                                <p class="text-xs lg:text-sm font-semibold mt-1 inline-block px-2 py-1 rounded-md" id="dashStatusDist">Belum Final</p>
+                                <p class="text-[11px] lg:text-xs text-gray-500">Status</p>
+                                <p class="text-xs font-semibold mt-1 inline-block px-2 py-1 rounded-md" id="dashStatusDist">Belum Final</p>
+                            </div>
+                        </div>
+                        
+                        <!-- Mini Table RT/RW -->
+                        <div class="mt-auto border-t border-gray-100 pt-3">
+                            <p class="text-xs font-semibold text-gray-500 mb-2 uppercase tracking-wider">Sebaran Wilayah</p>
+                            <div class="max-h-24 overflow-y-auto no-scrollbar">
+                                <table class="w-full text-xs text-left">
+                                    <tbody id="dashListDistribusi" class="divide-y divide-gray-100">
+                                        <!-- Mini list here -->
+                                    </tbody>
+                                </table>
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <div id="page-input" class="page max-w-2xl mx-auto">
-                <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 lg:p-8">
-                    <form id="formInputZakat" onsubmit="handleFormZakat(event)">
-                        <input type="hidden" id="inputId">
+            <!-- INPUT ZAKAT -->
+            <div id="page-input" class="page max-w-xl mx-auto">
+                <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 lg:p-8">
+                    <h2 class="text-xl font-bold text-gray-800 mb-6 flex items-center gap-2">
+                        <i class="ph-bold ph-plus-circle text-primary-600"></i> Catat Penerimaan Zakat
+                    </h2>
+                    
+                    <form id="formInput" onsubmit="simpanTransaksi(event)" class="space-y-5">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Nama Muzaki / Keluarga</label>
+                            <input type="text" id="inputNama" required placeholder="Contoh: Ahmad & Keluarga" 
+                                class="w-full px-4 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none transition-all">
+                        </div>
                         
-                        <div class="space-y-5">
+                        <div class="grid grid-cols-2 gap-4">
                             <div>
-                                <label class="block text-sm font-medium text-gray-700 mb-1">Nama Muzaki / Keluarga</label>
-                                <input type="text" id="inputNama" required placeholder="Contoh: Budi & Keluarga" class="w-full px-4 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none transition-all">
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Jumlah Jiwa</label>
+                                <div class="relative">
+                                    <input type="number" id="inputJiwa" required min="1" placeholder="1" 
+                                        class="w-full pl-4 pr-12 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none transition-all">
+                                    <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-4">
+                                        <span class="text-gray-500 sm:text-sm font-medium">Jiwa</span>
+                                    </div>
+                                </div>
                             </div>
                             
-                            <div class="grid grid-cols-2 gap-4">
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-700 mb-1">Jumlah Jiwa</label>
-                                    <input type="number" id="inputJiwa" required min="1" value="1" class="w-full px-4 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none transition-all">
-                                </div>
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-700 mb-1">Jenis Zakat</label>
-                                    <div class="relative">
-                                        <select id="inputJenis" onchange="toggleJenisZakat()" class="w-full px-4 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none transition-all appearance-none bg-white">
-                                            <option value="beras">Beras</option>
-                                            <option value="uang">Uang</option>
-                                        </select>
-                                        <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-gray-500">
-                                            <i class="ph-bold ph-caret-down"></i>
-                                        </div>
-                                    </div>
-                                </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Jenis Zakat</label>
+                                <select id="inputJenis" onchange="toggleJenisZakat()" 
+                                    class="w-full px-4 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none transition-all bg-white">
+                                    <option value="beras">🌾 Beras</option>
+                                    <option value="uang">💵 Uang</option>
+                                </select>
                             </div>
-
-                            <!-- Area Beras -->
-                            <div id="areaBeras" class="bg-gray-50 p-4 rounded-xl border border-gray-200">
-                                <div class="flex justify-between items-center mb-1">
-                                    <label class="block text-sm font-medium text-gray-700">Jumlah Beras (kg)</label>
-                                    <span id="badgeCustomBeras" class="hidden text-[10px] font-bold uppercase tracking-wider bg-amber-100 text-amber-700 px-2 py-0.5 rounded-md border border-amber-200">Manual / Custom</span>
-                                </div>
-                                <div class="relative">
-                                    <input type="number" id="inputBeras" step="any" min="0" class="w-full pl-4 pr-12 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none transition-all">
-                                    <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-4">
-                                        <span class="text-gray-500 sm:text-sm font-medium">kg</span>
-                                    </div>
-                                </div>
-                                <p class="text-xs text-gray-500 mt-2"><i class="ph ph-info mr-1"></i>Otomatis (Jiwa × <span id="hintDefaultBeras"></span> kg). <strong>Hapus dan ketik angka baru jika jamaah membawa nominal yang berbeda.</strong></p>
-                            </div>
-
-                            <!-- Area Uang -->
-                            <div id="areaUang" class="bg-gray-50 p-4 rounded-xl border border-gray-200 hidden">
-                                <div class="flex justify-between items-center mb-1">
-                                    <label class="block text-sm font-medium text-gray-700">Total Nominal Uang (Rp)</label>
-                                    <span id="badgeCustomUang" class="hidden text-[10px] font-bold uppercase tracking-wider bg-amber-100 text-amber-700 px-2 py-0.5 rounded-md border border-amber-200">Manual / Custom</span>
-                                </div>
-                                <div class="relative">
-                                    <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4">
-                                        <span class="text-gray-500 sm:text-sm font-medium">Rp</span>
-                                    </div>
-                                    <input type="number" id="inputUang" min="0" class="w-full pl-10 pr-4 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none transition-all">
-                                </div>
-                                <p class="text-xs text-gray-500 mt-2"><i class="ph ph-info mr-1"></i>Otomatis (Jiwa × <span id="hintDefaultUang"></span>). <strong>Hapus dan ketik angka baru jika jamaah membawa nominal yang berbeda.</strong></p>
-                            </div>
-
                         </div>
-                        
-                        <div class="mt-8 flex gap-3">
-                            <button type="button" id="btnBatalInput" onclick="resetFormInput()" class="hidden px-6 py-3 rounded-xl border border-gray-300 text-gray-700 font-medium hover:bg-gray-50 transition-colors">Batal Edit</button>
-                            <button type="submit" id="btnSimpanZakat" class="flex-1 bg-primary-600 hover:bg-primary-700 text-white px-6 py-3 rounded-xl font-medium transition-colors shadow-sm shadow-primary-200 flex justify-center items-center">
-                                <i class="ph ph-floppy-disk text-lg mr-2"></i> Simpan Zakat
-                            </button>
+
+                        <!-- Area Input Beras -->
+                        <div id="areaBeras" class="p-4 bg-gray-50 rounded-xl border border-gray-100 relative">
+                            <div class="flex justify-between items-center mb-1">
+                                <label class="block text-sm font-medium text-gray-700">Jumlah Beras</label>
+                                <span id="customBadgeBeras" class="hidden text-[10px] font-bold bg-yellow-400 text-yellow-900 px-2 py-0.5 rounded-full tracking-wide">MANUAL / CUSTOM</span>
+                            </div>
+                            <p class="text-xs text-gray-500 mb-2">Nilai dapat diedit jika jamaah membawa beras lebih/kurang.</p>
+                            <div class="relative">
+                                <input type="number" id="inputBeras" step="any" min="0" 
+                                    class="w-full pl-4 pr-12 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-primary-500 outline-none transition-all text-lg font-semibold text-primary-700">
+                                <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-4">
+                                    <span class="text-gray-500 font-medium">kg</span>
+                                </div>
+                            </div>
+                            <p class="text-xs text-gray-500 mt-2" id="hintBeras">Berdasarkan standar: 2.5 kg/jiwa</p>
                         </div>
+
+                        <!-- Area Input Uang -->
+                        <div id="areaUang" class="p-4 bg-gray-50 rounded-xl border border-gray-100 hidden relative">
+                            <div class="flex justify-between items-center mb-1">
+                                <label class="block text-sm font-medium text-gray-700">Total Nominal Uang</label>
+                                <span id="customBadgeUang" class="hidden text-[10px] font-bold bg-yellow-400 text-yellow-900 px-2 py-0.5 rounded-full tracking-wide">MANUAL / CUSTOM</span>
+                            </div>
+                            <p class="text-xs text-gray-500 mb-2">Nilai dapat diedit sesuai dengan yang diberikan jamaah.</p>
+                            <div class="relative">
+                                <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4">
+                                    <span class="text-gray-500 font-medium">Rp</span>
+                                </div>
+                                <input type="number" id="inputUang" min="0" 
+                                    class="w-full pl-12 pr-4 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-primary-500 outline-none transition-all text-lg font-semibold text-primary-700">
+                            </div>
+                            <p class="text-xs text-gray-500 mt-2" id="hintUang">Berdasarkan standar: Rp45.000/jiwa</p>
+                        </div>
+
+                        <button type="submit" class="w-full bg-primary-600 hover:bg-primary-700 text-white py-3.5 rounded-xl font-semibold text-lg transition-colors shadow-sm flex items-center justify-center gap-2 mt-4">
+                            <i class="ph-bold ph-floppy-disk"></i> Simpan Zakat
+                        </button>
                     </form>
                 </div>
             </div>
 
-            <div id="page-data" class="page max-w-6xl mx-auto">
-                <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden flex flex-col">
-                    <div class="p-4 lg:p-5 border-b border-gray-100 flex flex-col sm:flex-row justify-between items-start sm:items-center bg-gray-50/50 gap-3">
-                        <h2 class="text-lg font-semibold text-gray-800">Daftar Penerimaan</h2>
-                        <div class="flex items-center gap-3 w-full sm:w-auto">
-                            <span class="text-sm font-medium text-gray-500 bg-white px-3 py-1.5 rounded-full border border-gray-200 shadow-sm whitespace-nowrap" id="countDataZakat">0 Data</span>
-                            <input type="file" id="inputImportExcel" accept=".xlsx, .xls" class="hidden" onchange="handleExcelImport(event)">
-                            <button onclick="document.getElementById('inputImportExcel').click()" class="bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 px-3 py-1.5 rounded-xl font-medium transition-colors flex items-center text-sm shadow-sm w-full sm:w-auto justify-center">
-                                <i class="ph-bold ph-upload-simple mr-1.5 text-lg"></i> Import Excel Mentah
-                            </button>
-                        </div>
+            <!-- DATA ZAKAT -->
+            <div id="page-data" class="page max-w-6xl mx-auto space-y-4">
+                
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-2">
+                    <div>
+                        <h2 class="text-xl font-bold text-gray-800">Daftar Penerimaan Zakat</h2>
+                        <p class="text-sm text-gray-500">Semua data transaksi muzaki tercatat di sini.</p>
                     </div>
                     
-                    <div class="overflow-x-auto w-full">
+                    <div class="flex gap-2 w-full sm:w-auto">
+                        <input type="file" id="fileExcelUpload" accept=".xlsx, .xls" class="hidden" onchange="handleExcelImport(event)">
+                        <button onclick="document.getElementById('fileExcelUpload').click()" class="flex-1 sm:flex-none bg-blue-50 text-blue-600 hover:bg-blue-100 px-4 py-2 rounded-xl font-medium text-sm transition-colors flex items-center justify-center gap-2 border border-blue-200">
+                            <i class="ph-bold ph-upload-simple text-lg"></i> Import Excel
+                        </button>
+                        <button onclick="navigate('input')" class="flex-1 sm:flex-none bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-xl font-medium text-sm transition-colors shadow-sm flex items-center justify-center gap-2">
+                            <i class="ph-bold ph-plus"></i> Tambah
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- Smart Excel Import Guide -->
+                <div class="bg-blue-50 border border-blue-100 rounded-xl p-4 mb-4 text-sm text-blue-800">
+                    <p class="font-semibold flex items-center gap-2 mb-1"><i class="ph-fill ph-lightbulb text-yellow-500 text-lg"></i> Info Import Excel Pintar (Smart Scan)</p>
+                    <p>Aplikasi otomatis mencari tabel yang mengandung kata <strong>"Nama"</strong> dan <strong>"Jiwa"</strong>. Baris judul/kosong di atasnya akan otomatis diabaikan. Jika kolom Beras/Uang kosong di Excel, aplikasi otomatis menghitungnya sesuai <i>Settings</i>.</p>
+                </div>
+
+                <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden flex flex-col">
+                    <div class="overflow-x-auto">
                         <table class="w-full text-left border-collapse min-w-max">
                             <thead>
                                 <tr class="bg-gray-50 border-b border-gray-200 text-gray-600 text-sm">
-                                    <th class="py-4 px-6 font-semibold w-16">No</th>
-                                    <th class="py-4 px-6 font-semibold">Nama Muzaki</th>
-                                    <th class="py-4 px-6 font-semibold text-center w-24">Jiwa</th>
-                                    <th class="py-4 px-6 font-semibold text-center w-32">Jenis</th>
-                                    <th class="py-4 px-6 font-semibold text-right w-40">Beras</th>
-                                    <th class="py-4 px-6 font-semibold text-right w-48">Uang</th>
-                                    <th class="py-4 px-6 font-semibold text-center w-32">Aksi</th>
+                                    <th class="py-3 px-4 font-semibold w-16">No</th>
+                                    <th class="py-3 px-4 font-semibold">Nama Muzaki / Keluarga</th>
+                                    <th class="py-3 px-4 font-semibold text-center">Jiwa</th>
+                                    <th class="py-3 px-4 font-semibold">Jenis</th>
+                                    <th class="py-3 px-4 font-semibold text-right">Beras (kg)</th>
+                                    <th class="py-3 px-4 font-semibold text-right">Uang (Rp)</th>
+                                    <th class="py-3 px-4 font-semibold text-center w-24">Aksi</th>
                                 </tr>
                             </thead>
-                            <tbody id="tableDataZakat" class="text-sm divide-y divide-gray-100">
-                                <!-- Data will be rendered here -->
+                            <tbody id="tableData" class="text-sm divide-y divide-gray-100">
+                                <!-- Data will be injected here -->
                             </tbody>
                         </table>
                     </div>
@@ -297,1109 +356,260 @@
                 </div>
             </div>
 
-            <div id="page-distribusi" class="page max-w-3xl mx-auto">
-                <div class="grid gap-6">
-                    <!-- Info Box -->
-                    <div class="bg-blue-50 border border-blue-100 rounded-2xl p-5 flex items-start">
-                        <i class="ph-fill ph-info text-blue-500 text-xl mt-0.5 mr-3 flex-shrink-0"></i>
-                        <div>
-                            <h4 class="font-semibold text-blue-800">Informasi Stok Beras</h4>
-                            <p class="text-blue-600 text-sm mt-1">Total beras yang tersedia untuk didistribusikan adalah <strong id="distTotalBeras">0 kg</strong>. Ini merupakan penjumlahan dari zakat fisik beras ditambah konversi zakat uang ke beras.</p>
+            <!-- DISTRIBUSI -->
+            <div id="page-distribusi" class="page max-w-6xl mx-auto">
+                <div class="grid lg:grid-cols-3 gap-6">
+                    <!-- Kolom Kiri: Info & Form Input -->
+                    <div class="lg:col-span-1 space-y-6">
+                        <!-- Info Box -->
+                        <div class="bg-blue-50 border border-blue-100 rounded-2xl p-5 flex items-start">
+                            <i class="ph-fill ph-info text-blue-500 text-xl mt-0.5 mr-3 flex-shrink-0"></i>
+                            <div>
+                                <h4 class="font-semibold text-blue-800">Stok Tersedia</h4>
+                                <p class="text-blue-600 text-sm mt-1">Total beras siap distribusi: <strong id="distTotalBeras">0 kg</strong>.</p>
+                                <p class="text-blue-600 text-sm mt-1">Sisa belum dibagikan: <strong id="distSisaBeras">0 kg</strong>.</p>
+                            </div>
                         </div>
-                    </div>
 
-                    <!-- Form Distribusi -->
-                    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 lg:p-8">
-                        <form id="formDistribusi" onsubmit="handleFinalisasi(event)">
-                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-700 mb-1">Jumlah Mustahik</label>
-                                    <div class="relative">
-                                        <input type="number" id="distMustahik" required min="1" class="w-full pl-4 pr-16 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none transition-all">
-                                        <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-4">
-                                            <span class="text-gray-500 sm:text-sm">Orang</span>
-                                        </div>
+                        <!-- Form Distribusi -->
+                        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 lg:p-6">
+                            <h3 class="text-base font-semibold text-gray-800 mb-4 border-b pb-2">Catat Distribusi Wilayah</h3>
+                            <form id="formDistribusi" onsubmit="tambahDistribusi(event)">
+                                <div class="grid grid-cols-2 gap-4 mb-4">
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700 mb-1">RT</label>
+                                        <input type="text" id="distRT" required placeholder="Contoh: 01" class="w-full px-4 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-primary-500 outline-none transition-all">
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700 mb-1">RW</label>
+                                        <input type="text" id="distRW" required placeholder="Contoh: 05" class="w-full px-4 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-primary-500 outline-none transition-all">
                                     </div>
                                 </div>
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-700 mb-1">Beras per Mustahik</label>
+                                <div class="mb-4">
+                                    <label class="block text-sm font-medium text-gray-700 mb-1">Jumlah KK (Mustahik)</label>
+                                    <input type="number" id="distMustahik" required min="1" class="w-full px-4 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-primary-500 outline-none transition-all">
+                                </div>
+                                <div class="mb-6">
+                                    <label class="block text-sm font-medium text-gray-700 mb-1">Beras per KK (kg)</label>
                                     <div class="relative">
-                                        <input type="number" id="distBerasPerMustahik" step="any" required min="0.1" class="w-full pl-4 pr-12 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none transition-all">
+                                        <input type="number" id="distBerasPerMustahik" step="any" required min="0.1" class="w-full pl-4 pr-12 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-primary-500 outline-none transition-all">
                                         <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-4">
                                             <span class="text-gray-500 sm:text-sm font-medium">kg</span>
                                         </div>
                                     </div>
                                 </div>
+
+                                <button type="submit" id="btnTambahDistribusi" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-3 rounded-xl font-medium transition-colors shadow-sm flex justify-center items-center">
+                                    <i class="ph-bold ph-plus mr-2"></i> Tambah Wilayah
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- Kolom Kanan: Tabel Data & Finalisasi -->
+                    <div class="lg:col-span-2 space-y-6 flex flex-col">
+                        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden flex-1 flex flex-col">
+                            <div class="p-4 lg:p-5 border-b border-gray-100 bg-gray-50/50 flex justify-between items-center">
+                                <h3 class="text-base font-semibold text-gray-800">Daftar Distribusi Zakat</h3>
+                                <span class="text-sm font-medium text-gray-500 bg-white px-3 py-1 rounded-full border border-gray-200" id="distCountLabel">0 Wilayah</span>
                             </div>
                             
-                            <div class="bg-gray-50 p-5 rounded-xl border border-gray-200 mb-8">
-                                <div class="flex justify-between items-center mb-3 text-sm">
-                                    <span class="text-gray-600">Total Akan Didistribusikan:</span>
-                                    <span class="font-semibold text-gray-800 text-lg" id="distRencanaTotal">0 kg</span>
-                                </div>
-                                <div class="flex justify-between items-center text-sm border-t border-gray-200 pt-3">
-                                    <span class="text-gray-600">Sisa Beras Tersedia:</span>
-                                    <span class="font-semibold" id="distSisaEstimasi">0 kg</span>
-                                </div>
-                                <div id="distWarning" class="hidden mt-3 p-3 bg-red-50 text-red-600 text-sm rounded-lg border border-red-100 flex items-center">
-                                    <i class="ph-bold ph-warning mr-2 text-lg"></i>
-                                    Peringatan: Jumlah distribusi melebihi stok beras yang tersedia!
+                            <div class="overflow-x-auto flex-1">
+                                <table class="w-full text-left border-collapse min-w-max">
+                                    <thead>
+                                        <tr class="bg-gray-50 border-b border-gray-200 text-gray-600 text-sm">
+                                            <th class="py-3 px-4 font-semibold w-12">No</th>
+                                            <th class="py-3 px-4 font-semibold">Wilayah</th>
+                                            <th class="py-3 px-4 font-semibold text-center">Jml KK</th>
+                                            <th class="py-3 px-4 font-semibold text-right">Beras/KK</th>
+                                            <th class="py-3 px-4 font-semibold text-right">Total Beras</th>
+                                            <th class="py-3 px-4 font-semibold text-center">Aksi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="tableDistribusi" class="text-sm divide-y divide-gray-100">
+                                        <!-- Data -->
+                                    </tbody>
+                                </table>
+                                <div id="emptyDistribusi" class="hidden flex-col items-center justify-center py-10 text-center px-4 text-gray-500">
+                                    <i class="ph ph-map-pin-line text-4xl mb-2 text-gray-300"></i>
+                                    <p>Belum ada data wilayah distribusi.</p>
                                 </div>
                             </div>
-
-                            <button type="submit" id="btnFinalisasi" class="w-full bg-primary-600 hover:bg-primary-700 text-white px-6 py-3.5 rounded-xl font-medium transition-colors shadow-sm shadow-primary-200 flex justify-center items-center text-lg">
-                                <i class="ph-bold ph-check-circle mr-2"></i> Finalisasi Distribusi
-                            </button>
-                            <button type="button" id="btnBatalFinalisasi" onclick="batalFinalisasi()" class="hidden w-full mt-3 bg-white hover:bg-red-50 text-red-600 border border-red-200 px-6 py-3 rounded-xl font-medium transition-colors justify-center items-center">
-                                Batalkan Finalisasi
-                            </button>
-                        </form>
+                            
+                            <!-- Area Finalisasi (Bawah Tabel) -->
+                            <div class="p-5 border-t border-gray-200 bg-gray-50 flex flex-col sm:flex-row justify-between items-center gap-4">
+                                <div>
+                                    <p class="text-sm text-gray-600 mb-1">Total Didistribusikan:</p>
+                                    <p class="text-2xl font-bold text-gray-800" id="distTotalDibagikan">0 kg</p>
+                                </div>
+                                <div class="flex gap-3 w-full sm:w-auto">
+                                    <button type="button" id="btnBatalFinalisasi" onclick="batalFinalisasi()" class="hidden flex-1 sm:flex-none bg-white hover:bg-red-50 text-red-600 border border-red-200 px-6 py-3 rounded-xl font-medium transition-colors justify-center items-center">
+                                        Batal Finalisasi
+                                    </button>
+                                    <button type="button" id="btnFinalisasi" onclick="handleFinalisasi()" class="flex-1 sm:flex-none bg-primary-600 hover:bg-primary-700 text-white px-6 py-3 rounded-xl font-medium transition-colors shadow-sm flex justify-center items-center">
+                                        <i class="ph-bold ph-check-circle mr-2"></i> Kunci & Finalisasi
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
 
+            <!-- LAPORAN -->
             <div id="page-laporan" class="page max-w-6xl mx-auto">
-                <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
-                    <h2 class="text-xl font-semibold text-gray-800">Rekapitulasi Laporan</h2>
-                    <div class="flex flex-wrap gap-3">
-                        <button onclick="exportExcel()" class="bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 px-4 py-2.5 rounded-xl font-medium transition-colors flex items-center text-sm shadow-sm">
-                            <i class="ph-bold ph-file-xls mr-2 text-lg"></i> Export Excel
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
+                    <div>
+                        <h2 class="text-xl font-bold text-gray-800">Laporan Akhir Zakat Fitrah</h2>
+                        <p class="text-sm text-gray-500">Review data sebelum dicetak ke PDF atau Excel.</p>
+                    </div>
+                    
+                    <div class="flex gap-2 w-full sm:w-auto">
+                        <button onclick="exportExcel()" class="flex-1 sm:flex-none bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 px-4 py-2.5 rounded-xl font-medium text-sm transition-colors flex items-center justify-center gap-2 shadow-sm">
+                            <i class="ph-bold ph-file-xls text-lg text-green-600"></i> Export Excel
                         </button>
-                        <button onclick="exportPDF()" class="bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 px-4 py-2.5 rounded-xl font-medium transition-colors flex items-center text-sm shadow-sm">
-                            <i class="ph-bold ph-file-pdf mr-2 text-lg"></i> Cetak PDF
+                        <button onclick="exportPDF()" class="flex-1 sm:flex-none bg-primary-600 hover:bg-primary-700 text-white px-4 py-2.5 rounded-xl font-medium text-sm transition-colors shadow-sm flex items-center justify-center gap-2">
+                            <i class="ph-bold ph-printer text-lg"></i> Cetak PDF
                         </button>
                     </div>
                 </div>
 
-                <div class="space-y-6">
-                    <!-- Preview Laporan Penerimaan -->
-                    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 lg:p-8">
-                        <h3 class="text-lg font-bold text-gray-800 mb-4 border-b pb-3 text-center uppercase tracking-wider">A. Laporan Penerimaan</h3>
-                        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6 bg-gray-50 p-4 rounded-xl">
-                            <div><p class="text-xs text-gray-500">Muzaki</p><p class="font-semibold text-gray-800" id="lapMuzaki">0</p></div>
-                            <div><p class="text-xs text-gray-500">Jiwa</p><p class="font-semibold text-gray-800" id="lapJiwa">0</p></div>
-                            <div><p class="text-xs text-gray-500">Total Beras</p><p class="font-semibold text-gray-800" id="lapBeras">0 kg</p></div>
-                            <div><p class="text-xs text-gray-500">Total Uang</p><p class="font-semibold text-gray-800" id="lapUang">Rp0</p></div>
-                            <div class="col-span-2 md:col-span-4 border-t pt-3 mt-1 flex justify-between items-center">
-                                <span class="text-sm font-medium text-gray-600">Total Ekuivalen Beras Keseluruhan:</span>
-                                <span class="text-lg font-bold text-primary-700" id="lapEkuivalen">0 kg</span>
+                <!-- Print Preview Area -->
+                <div class="bg-white p-8 lg:p-12 shadow-sm border border-gray-200 rounded-lg max-w-4xl mx-auto print:shadow-none print:border-none print:p-0">
+                    <div class="text-center mb-8 border-b-2 border-gray-800 pb-4">
+                        <h1 class="text-2xl font-bold uppercase tracking-wide">Laporan Penerimaan dan Distribusi Zakat Fitrah</h1>
+                        <h2 class="text-xl font-semibold mt-1" id="lapMasjidName">Masjid Al-Ikhlas</h2>
+                        <p class="text-gray-600 mt-1" id="lapPeriod">Periode: 1448 H / 2027 M</p>
+                    </div>
+
+                    <!-- Rekap Penerimaan -->
+                    <div class="mb-8">
+                        <h3 class="text-lg font-bold text-gray-800 mb-3 uppercase">A. Rekapitulasi Penerimaan</h3>
+                        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 bg-gray-50 p-4 rounded-xl">
+                            <div><p class="text-xs text-gray-500">Total Muzaki</p><p class="font-semibold text-gray-800" id="lapMuzaki">0</p></div>
+                            <div><p class="text-xs text-gray-500">Total Jiwa</p><p class="font-semibold text-gray-800" id="lapJiwa">0</p></div>
+                            <div><p class="text-xs text-gray-500">Zakat Beras</p><p class="font-semibold text-gray-800" id="lapBeras">0 kg</p></div>
+                            <div><p class="text-xs text-gray-500">Zakat Uang</p><p class="font-semibold text-gray-800" id="lapUang">Rp0</p></div>
+                            <div class="col-span-2 lg:col-span-4 mt-2 pt-2 border-t border-gray-200">
+                                <p class="text-sm font-bold text-gray-700">Total Keseluruhan Ekuivalen Beras: <span class="text-primary-600" id="lapEkuivalen">0 kg</span></p>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Preview Laporan Distribusi -->
-                    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 lg:p-8">
-                        <h3 class="text-lg font-bold text-gray-800 mb-4 border-b pb-3 text-center uppercase tracking-wider">B. Laporan Distribusi</h3>
-                        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 bg-gray-50 p-4 rounded-xl">
+                    <!-- Rekap Distribusi -->
+                    <div class="mb-8">
+                        <h3 class="text-lg font-bold text-gray-800 mb-3 uppercase">B. Rekapitulasi Distribusi</h3>
+                        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 bg-gray-50 p-4 rounded-xl mb-4">
                             <div><p class="text-xs text-gray-500">Total Stok Beras</p><p class="font-semibold text-gray-800" id="lapStok">0 kg</p></div>
-                            <div><p class="text-xs text-gray-500">Mustahik</p><p class="font-semibold text-gray-800" id="lapMustahik">0</p></div>
-                            <div><p class="text-xs text-gray-500">Beras/Mustahik</p><p class="font-semibold text-gray-800" id="lapBerasPerMustahik">0 kg</p></div>
-                            <div><p class="text-xs text-gray-500">Didistribusikan</p><p class="font-semibold text-gray-800" id="lapDistribusi">0 kg</p></div>
-                            <div class="col-span-2 md:col-span-4 border-t pt-3 mt-1 flex justify-between items-center">
-                                <span class="text-sm font-medium text-gray-600">Sisa Beras:</span>
-                                <span class="text-lg font-bold text-primary-700" id="lapSisa">0 kg</span>
-                            </div>
+                            <div><p class="text-xs text-gray-500">Total KK (Mustahik)</p><p class="font-semibold text-gray-800" id="lapMustahik">0</p></div>
+                            <div><p class="text-xs text-gray-500">Total Didistribusikan</p><p class="font-semibold text-gray-800" id="lapDistribusi">0 kg</p></div>
+                            <div><p class="text-xs text-gray-500">Sisa Beras</p><p class="font-semibold text-primary-700" id="lapSisa">0 kg</p></div>
                         </div>
-                        <div class="mt-4 text-xs text-gray-400 text-right" id="lapStatusFinal"></div>
+                        
+                        <h4 class="text-sm font-semibold text-gray-700 mb-2">Rincian Wilayah Distribusi</h4>
+                        <div class="overflow-x-auto border border-gray-200 rounded-xl mb-2">
+                            <table class="w-full text-left border-collapse text-sm">
+                                <thead>
+                                    <tr class="bg-gray-100 text-gray-600">
+                                        <th class="py-2 px-4 border-b">RT/RW</th>
+                                        <th class="py-2 px-4 border-b text-center">Jml KK</th>
+                                        <th class="py-2 px-4 border-b text-right">Beras/KK</th>
+                                        <th class="py-2 px-4 border-b text-right">Total Beras</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="lapTableDistribusi" class="divide-y divide-gray-100">
+                                    <!-- rows -->
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="text-xs text-gray-400 text-right" id="lapStatusFinal"></div>
                     </div>
                 </div>
             </div>
 
+            <!-- PENGATURAN -->
             <div id="page-settings" class="page max-w-3xl mx-auto space-y-6">
-                <!-- Settings Form -->
                 <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 lg:p-8">
-                    <h2 class="text-lg font-semibold text-gray-800 mb-6 flex items-center">
-                        <i class="ph-fill ph-gear text-primary-500 mr-2"></i> Pengaturan Aplikasi
-                    </h2>
+                    <h2 class="text-lg font-bold text-gray-800 mb-5 border-b pb-3">Informasi Masjid</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-5 mb-8">
+                        <div class="md:col-span-2">
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Nama Masjid / Instansi</label>
+                            <input type="text" id="setMasjid" class="w-full px-4 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-primary-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Tahun Hijriah (Periode)</label>
+                            <input type="text" id="setHijriah" class="w-full px-4 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-primary-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Tahun Masehi (Periode)</label>
+                            <input type="number" id="setMasehi" class="w-full px-4 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-primary-500 outline-none">
+                        </div>
+                    </div>
+
+                    <h2 class="text-lg font-bold text-gray-800 mb-5 border-b pb-3">Standar Zakat & Distribusi (Default)</h2>
+                    <div class="space-y-5">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Standar Zakat Beras per Jiwa (kg)</label>
+                            <input type="number" id="setBeras" step="any" class="w-full px-4 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-primary-500 outline-none">
+                            <p class="text-xs text-gray-500 mt-1">Digunakan untuk hitungan otomatis beras & konversi.</p>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Nominal Zakat Uang per Jiwa (Rp)</label>
+                            <input type="number" id="setUang" class="w-full px-4 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-primary-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Default Beras per KK Mustahik (kg)</label>
+                            <input type="number" id="setDistribusi" step="any" class="w-full px-4 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-primary-500 outline-none">
+                        </div>
+                    </div>
                     
-                    <form id="formSettings" onsubmit="saveSettings(event)" class="space-y-6">
-                        <!-- Masjid Info -->
-                        <div>
-                            <h3 class="text-sm font-bold text-gray-800 mb-3 uppercase tracking-wider border-b pb-1">Identitas</h3>
-                            <div class="grid gap-4">
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-700 mb-1">Nama Masjid/Instansi</label>
-                                    <input type="text" id="setMasjid" required class="w-full px-4 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-primary-500 outline-none">
-                                </div>
-                                <div class="grid grid-cols-2 gap-4">
-                                    <div>
-                                        <label class="block text-sm font-medium text-gray-700 mb-1">Periode Hijriah</label>
-                                        <input type="text" id="setHijriah" required placeholder="Contoh: 1445 H" class="w-full px-4 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-primary-500 outline-none">
-                                    </div>
-                                    <div>
-                                        <label class="block text-sm font-medium text-gray-700 mb-1">Tahun Masehi</label>
-                                        <input type="number" id="setMasehi" required placeholder="Contoh: 2024" class="w-full px-4 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-primary-500 outline-none">
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Defaults -->
-                        <div>
-                            <h3 class="text-sm font-bold text-gray-800 mb-3 mt-6 uppercase tracking-wider border-b pb-1">Standar Zakat</h3>
-                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-700 mb-1">Beras per Jiwa</label>
-                                    <div class="relative">
-                                        <input type="number" id="setBerasJiwa" step="any" required class="w-full pl-4 pr-12 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-primary-500 outline-none">
-                                        <span class="absolute inset-y-0 right-4 flex items-center text-gray-500 text-sm">kg</span>
-                                    </div>
-                                </div>
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-700 mb-1">Nominal Uang per Jiwa</label>
-                                    <div class="relative">
-                                        <span class="absolute inset-y-0 left-4 flex items-center text-gray-500 text-sm">Rp</span>
-                                        <input type="number" id="setUangJiwa" required class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-primary-500 outline-none">
-                                    </div>
-                                </div>
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-700 mb-1">Default Beras / Mustahik</label>
-                                    <div class="relative">
-                                        <input type="number" id="setBerasMustahik" step="any" required class="w-full pl-4 pr-12 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-primary-500 outline-none">
-                                        <span class="absolute inset-y-0 right-4 flex items-center text-gray-500 text-sm">kg</span>
-                                    </div>
-                                </div>
-                            </div>
-                            <p class="text-xs text-gray-500 mt-2"><i class="ph ph-warning-circle"></i> Perubahan standar hanya memengaruhi transaksi baru dan tidak mengubah data lama.</p>
-                        </div>
-
-                        <button type="submit" class="w-full bg-gray-800 hover:bg-gray-900 text-white px-6 py-3 rounded-xl font-medium transition-colors shadow-sm">
+                    <div class="mt-8 flex justify-end">
+                        <button onclick="saveSettings()" class="bg-primary-600 hover:bg-primary-700 text-white px-6 py-2.5 rounded-xl font-medium transition-colors shadow-sm">
                             Simpan Pengaturan
                         </button>
-                    </form>
+                    </div>
                 </div>
 
-                <!-- Backup & Reset -->
                 <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 lg:p-8">
-                    <h3 class="text-sm font-bold text-gray-800 mb-4 uppercase tracking-wider border-b pb-1">Manajemen Data</h3>
+                    <h2 class="text-lg font-bold text-gray-800 mb-5 border-b pb-3">Manajemen Data</h2>
                     
-                    <div class="flex flex-col md:flex-row gap-4 mb-6">
-                        <button onclick="exportBackup()" class="flex-1 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 px-4 py-3 rounded-xl font-medium transition-colors flex justify-center items-center text-sm shadow-sm">
-                            <i class="ph ph-download-simple text-lg mr-2"></i> Export Backup Data
-                        </button>
+                    <div class="grid md:grid-cols-2 gap-4 mb-8">
+                        <div class="border border-gray-200 p-4 rounded-xl">
+                            <h3 class="font-semibold text-gray-800 mb-2"><i class="ph-fill ph-download-simple text-blue-500"></i> Backup Data</h3>
+                            <p class="text-xs text-gray-500 mb-4">Simpan seluruh data ke file JSON sebagai cadangan aman.</p>
+                            <button onclick="exportBackup()" class="w-full bg-blue-50 text-blue-700 hover:bg-blue-100 px-4 py-2 rounded-lg font-medium text-sm transition-colors">Download Backup JSON</button>
+                        </div>
                         
-                        <div class="flex-1 relative">
-                            <input type="file" id="importFile" accept=".json" class="hidden" onchange="importBackup(event)">
-                            <button onclick="document.getElementById('importFile').click()" class="w-full bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 px-4 py-3 rounded-xl font-medium transition-colors flex justify-center items-center text-sm shadow-sm">
-                                <i class="ph ph-upload-simple text-lg mr-2"></i> Import Data
-                            </button>
+                        <div class="border border-gray-200 p-4 rounded-xl">
+                            <h3 class="font-semibold text-gray-800 mb-2"><i class="ph-fill ph-upload-simple text-orange-500"></i> Restore Data</h3>
+                            <p class="text-xs text-gray-500 mb-4">Kembalikan data dari file JSON. Akan menimpa data saat ini.</p>
+                            <input type="file" id="fileRestore" accept=".json" class="hidden" onchange="importBackup(event)">
+                            <button onclick="document.getElementById('fileRestore').click()" class="w-full bg-orange-50 text-orange-700 hover:bg-orange-100 px-4 py-2 rounded-lg font-medium text-sm transition-colors">Pilih File JSON</button>
                         </div>
                     </div>
 
-                    <div class="p-4 border border-red-100 bg-red-50 rounded-xl flex items-start justify-between">
-                        <div>
-                            <h4 class="font-semibold text-red-700">Hapus Semua Data</h4>
-                            <p class="text-red-600 text-xs mt-1 max-w-sm">Aksi ini akan menghapus semua data transaksi dan distribusi permanen dari browser ini.</p>
-                        </div>
-                        <button onclick="resetData()" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors flex-shrink-0 shadow-sm">
-                            Reset Data
+                    <div class="border border-red-200 bg-red-50 p-5 rounded-xl">
+                        <h3 class="font-bold text-red-700 mb-2 flex items-center gap-2"><i class="ph-bold ph-warning"></i> Zona Bahaya</h3>
+                        <p class="text-sm text-red-600 mb-4">Menghapus seluruh data Transaksi dan Distribusi. Pengaturan masjid akan dipertahankan. Tindakan ini tidak bisa dibatalkan.</p>
+                        <button onclick="resetData()" class="bg-red-600 hover:bg-red-700 text-white px-5 py-2.5 rounded-lg font-medium text-sm transition-colors shadow-sm">
+                            Reset Semua Data Transaksi
                         </button>
                     </div>
                 </div>
             </div>
+            
+        </div>
+    </main>
 
-        </main>
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-5 right-5 transform translate-y-20 opacity-0 transition-all duration-300 z-50 flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg font-medium text-sm pointer-events-none">
+        <i id="toastIcon" class="text-xl"></i>
+        <span id="toastMsg">Message</span>
     </div>
 
-    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
-
-    <script>
-        // --- State Management ---
-        const STORAGE_SETTINGS = 'zakat_settings';
-        const STORAGE_DATA = 'zakat_transactions';
-        const STORAGE_DIST = 'zakat_distribution';
-
-        let appState = {
-            settings: {
-                masjidName: 'Masjid Al-Ikhlas',
-                periodHijriah: '1448 H',
-                periodMasehi: 2027,
-                defaultBerasPerJiwa: 2.5,
-                defaultUangPerJiwa: 45000,
-                defaultBerasPerMustahik: 2.5
-            },
-            data: [], // Array of transactions
-            dist: {
-                isFinalized: false,
-                jumlahMustahik: 0,
-                berasPerMustahik: 0,
-                totalDidistribusikan: 0,
-                tanggalFinalisasi: null
-            },
-            currentPage: 'dashboard'
-        };
-
-        // --- Init & LocalStorage Helpers ---
-        function initApp() {
-            // Load from storage or use defaults
-            const storedSettings = localStorage.getItem(STORAGE_SETTINGS);
-            if (storedSettings) appState.settings = { ...appState.settings, ...JSON.parse(storedSettings) };
-            else saveToStorage(STORAGE_SETTINGS, appState.settings);
-
-            const storedData = localStorage.getItem(STORAGE_DATA);
-            if (storedData) appState.data = JSON.parse(storedData);
-
-            const storedDist = localStorage.getItem(STORAGE_DIST);
-            if (storedDist) appState.dist = JSON.parse(storedDist);
-
-            applySettingsToUI();
-            navigate('dashboard');
-            
-            // Watch for Input form changes to calculate dynamically
-            document.getElementById('inputJiwa').addEventListener('input', autoCalculateInput);
-            document.getElementById('inputBeras').addEventListener('input', checkCustomValue);
-            document.getElementById('inputUang').addEventListener('input', checkCustomValue);
-        }
-
-        function saveToStorage(key, data) {
-            localStorage.setItem(key, JSON.stringify(data));
-        }
-
-        // --- Formatters ---
-        const formatRp = (num) => 'Rp ' + (num || 0).toLocaleString('id-ID');
-        const formatKg = (num) => {
-            // Handle float precision issues
-            const cleanNum = parseFloat((num || 0).toFixed(2));
-            return cleanNum.toLocaleString('id-ID') + ' kg';
-        };
-        const parseNum = (str) => parseFloat(str) || 0;
-
-        // --- UI Interactions ---
-        function toggleSidebar() {
-            const sidebar = document.getElementById('sidebar');
-            const overlay = document.getElementById('sidebarOverlay');
-            
-            if (sidebar.classList.contains('-translate-x-full')) {
-                sidebar.classList.remove('-translate-x-full');
-                overlay.classList.remove('hidden');
-            } else {
-                sidebar.classList.add('-translate-x-full');
-                overlay.classList.add('hidden');
-            }
-        }
-
-        function navigate(pageId) {
-            // Close sidebar on mobile after navigation
-            if (window.innerWidth < 1024) toggleSidebar();
-
-            appState.currentPage = pageId;
-            
-            // Hide all pages
-            document.querySelectorAll('.page').forEach(el => el.classList.remove('active'));
-            // Show target page
-            document.getElementById(`page-${pageId}`).classList.add('active');
-            
-            // Update nav active state
-            document.querySelectorAll('.nav-item').forEach(el => {
-                if (el.dataset.target === pageId) {
-                    el.classList.add('bg-primary-50', 'text-primary-700');
-                    el.classList.remove('text-gray-600');
-                } else {
-                    el.classList.remove('bg-primary-50', 'text-primary-700');
-                    el.classList.add('text-gray-600');
-                }
-            });
-
-            // Update titles and specific page renders
-            const titles = {
-                'dashboard': 'Dashboard',
-                'input': 'Input Zakat',
-                'data': 'Data Penerimaan',
-                'distribusi': 'Distribusi Zakat',
-                'laporan': 'Laporan',
-                'settings': 'Pengaturan'
-            };
-            document.getElementById('pageTitle').innerText = titles[pageId];
-
-            // Render specific page logic
-            if (pageId === 'dashboard') renderDashboard();
-            if (pageId === 'input') setupInputForm();
-            if (pageId === 'data') renderDataTable();
-            if (pageId === 'distribusi') renderDistribusi();
-            if (pageId === 'laporan') renderLaporan();
-        }
-
-        function showToast(message, type = 'success') {
-            const container = document.getElementById('toastContainer');
-            const toast = document.createElement('div');
-            
-            const colors = {
-                success: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-                error: 'bg-red-50 text-red-800 border-red-200',
-                info: 'bg-blue-50 text-blue-800 border-blue-200'
-            };
-            const icons = {
-                success: 'ph-check-circle',
-                error: 'ph-warning-circle',
-                info: 'ph-info'
-            };
-
-            toast.className = `flex items-center p-4 rounded-xl shadow-lg border ${colors[type]} toast-enter pointer-events-auto min-w-[300px] max-w-md`;
-            toast.innerHTML = `<i class="ph-fill ${icons[type]} text-xl mr-3"></i> <span class="font-medium text-sm">${message}</span>`;
-            
-            container.appendChild(toast);
-            
-            // Trigger reflow for animation
-            void toast.offsetWidth;
-            toast.classList.remove('toast-enter');
-            toast.classList.add('toast-enter-active');
-
-            setTimeout(() => {
-                toast.classList.remove('toast-enter-active');
-                toast.classList.add('toast-exit');
-                void toast.offsetWidth;
-                toast.classList.add('toast-exit-active');
-                setTimeout(() => toast.remove(), 300);
-            }, 3000);
-        }
-
-        // --- STREAMING_CHUNK:Calculations Logic ---
-        function getTotals() {
-            let muzaki = appState.data.length;
-            let jiwa = 0;
-            let beras = 0;
-            let uang = 0;
-
-            appState.data.forEach(item => {
-                jiwa += item.jiwa;
-                if (item.jenis === 'beras') beras += item.jumlahBeras;
-                if (item.jenis === 'uang') uang += item.nominalUang;
-            });
-
-            // Ekuivalen calculation using current settings dynamically
-            let ekuivalenBeras = 0;
-            if (appState.settings.defaultUangPerJiwa > 0) {
-                ekuivalenBeras = (uang / appState.settings.defaultUangPerJiwa) * appState.settings.defaultBerasPerJiwa;
-            }
-            
-            let totalEkuivalenKeseluruhan = beras + ekuivalenBeras;
-
-            return { muzaki, jiwa, beras, uang, ekuivalenBeras, totalEkuivalenKeseluruhan };
-        }
-
-        function applySettingsToUI() {
-            const { masjidName, periodHijriah, periodMasehi, defaultBerasPerJiwa, defaultUangPerJiwa, defaultBerasPerMustahik } = appState.settings;
-            
-            document.getElementById('sidebarMasjidName').innerText = masjidName;
-            document.getElementById('headerPeriod').innerText = periodHijriah;
-            
-            // Update Dashboard Banner
-            document.getElementById('dashMasjidName').innerText = masjidName;
-            document.getElementById('dashBannerPeriod').innerText = `${periodHijriah} / ${periodMasehi} M`;
-            
-            // Populate Settings form
-            document.getElementById('setMasjid').value = masjidName;
-            document.getElementById('setHijriah').value = periodHijriah;
-            document.getElementById('setMasehi').value = periodMasehi;
-            document.getElementById('setBerasJiwa').value = defaultBerasPerJiwa;
-            document.getElementById('setUangJiwa').value = defaultUangPerJiwa;
-            document.getElementById('setBerasMustahik').value = defaultBerasPerMustahik;
-        }
-
-        // --- STREAMING_CHUNK:Settings Actions ---
-        function saveSettings(e) {
-            e.preventDefault();
-            
-            appState.settings = {
-                masjidName: document.getElementById('setMasjid').value,
-                periodHijriah: document.getElementById('setHijriah').value,
-                periodMasehi: parseInt(document.getElementById('setMasehi').value),
-                defaultBerasPerJiwa: parseFloat(document.getElementById('setBerasJiwa').value),
-                defaultUangPerJiwa: parseFloat(document.getElementById('setUangJiwa').value),
-                defaultBerasPerMustahik: parseFloat(document.getElementById('setBerasMustahik').value)
-            };
-            
-            saveToStorage(STORAGE_SETTINGS, appState.settings);
-            applySettingsToUI();
-            showToast('Pengaturan berhasil disimpan');
-        }
-
-        // --- STREAMING_CHUNK:Input Zakat Actions ---
-        function setupInputForm() {
-            document.getElementById('hintDefaultBeras').innerText = appState.settings.defaultBerasPerJiwa;
-            document.getElementById('hintDefaultUang').innerText = formatRp(appState.settings.defaultUangPerJiwa);
-            toggleJenisZakat();
-        }
-
-        function toggleJenisZakat() {
-            const jenis = document.getElementById('inputJenis').value;
-            const areaBeras = document.getElementById('areaBeras');
-            const areaUang = document.getElementById('areaUang');
-            
-            if (jenis === 'beras') {
-                areaBeras.classList.remove('hidden');
-                areaUang.classList.add('hidden');
-            } else {
-                areaBeras.classList.add('hidden');
-                areaUang.classList.remove('hidden');
-            }
-            autoCalculateInput();
-        }
-
-        function autoCalculateInput() {
-            const jiwa = parseInt(document.getElementById('inputJiwa').value) || 0;
-            const jenis = document.getElementById('inputJenis').value;
-            
-            if (jenis === 'beras') {
-                document.getElementById('inputBeras').value = jiwa * appState.settings.defaultBerasPerJiwa;
-            } else {
-                document.getElementById('inputUang').value = jiwa * appState.settings.defaultUangPerJiwa;
-            }
-            checkCustomValue();
-        }
-
-        function checkCustomValue() {
-            const jiwa = parseInt(document.getElementById('inputJiwa').value) || 0;
-            const jenis = document.getElementById('inputJenis').value;
-            
-            if (jenis === 'beras') {
-                const currentVal = parseFloat(document.getElementById('inputBeras').value) || 0;
-                const standardVal = jiwa * appState.settings.defaultBerasPerJiwa;
-                const badge = document.getElementById('badgeCustomBeras');
-                if (currentVal !== standardVal) badge.classList.remove('hidden');
-                else badge.classList.add('hidden');
-            } else {
-                const currentVal = parseFloat(document.getElementById('inputUang').value) || 0;
-                const standardVal = jiwa * appState.settings.defaultUangPerJiwa;
-                const badge = document.getElementById('badgeCustomUang');
-                if (currentVal !== standardVal) badge.classList.remove('hidden');
-                else badge.classList.add('hidden');
-            }
-        }
-
-        function handleFormZakat(e) {
-            e.preventDefault();
-            
-            const id = document.getElementById('inputId').value;
-            const nama = document.getElementById('inputNama').value.trim();
-            const jiwa = parseInt(document.getElementById('inputJiwa').value);
-            const jenis = document.getElementById('inputJenis').value;
-            let jumlahBeras = 0;
-            let nominalUang = 0;
-
-            if (jenis === 'beras') {
-                jumlahBeras = parseFloat(document.getElementById('inputBeras').value);
-                if (jumlahBeras < 0) return showToast('Jumlah beras tidak valid', 'error');
-            } else {
-                nominalUang = parseFloat(document.getElementById('inputUang').value);
-                if (nominalUang < 0) return showToast('Nominal uang tidak valid', 'error');
-            }
-
-            if (!nama || jiwa < 1) return showToast('Harap lengkapi data dengan benar', 'error');
-
-            const transaction = {
-                id: id || Date.now().toString(),
-                nama,
-                jiwa,
-                jenis,
-                jumlahBeras,
-                nominalUang,
-                timestamp: Date.now()
-            };
-
-            if (id) {
-                // Update
-                const index = appState.data.findIndex(d => d.id === id);
-                if (index !== -1) appState.data[index] = transaction;
-                showToast('Data berhasil diperbarui');
-            } else {
-                // Insert
-                appState.data.push(transaction);
-                showToast('Zakat berhasil dicatat');
-            }
-
-            saveToStorage(STORAGE_DATA, appState.data);
-            resetFormInput();
-            
-            // If user was editing and came from data page, return there
-            if (id) {
-                 setTimeout(() => navigate('data'), 300);
-            }
-        }
-
-        function resetFormInput() {
-            document.getElementById('formInputZakat').reset();
-            document.getElementById('inputId').value = '';
-            document.getElementById('inputJiwa').value = 1;
-            document.getElementById('inputJenis').value = 'beras';
-            document.getElementById('btnSimpanZakat').innerHTML = '<i class="ph ph-floppy-disk text-lg mr-2"></i> Simpan Zakat';
-            document.getElementById('btnBatalInput').classList.add('hidden');
-            setupInputForm();
-        }
-
-        function editZakat(id) {
-            const data = appState.data.find(d => d.id === id);
-            if (!data) return;
-
-            navigate('input');
-            
-            document.getElementById('inputId').value = data.id;
-            document.getElementById('inputNama').value = data.nama;
-            document.getElementById('inputJiwa').value = data.jiwa;
-            document.getElementById('inputJenis').value = data.jenis;
-            
-            toggleJenisZakat(); // updates UI state
-            
-            // Overwrite auto-calc with actual saved data
-            if (data.jenis === 'beras') {
-                document.getElementById('inputBeras').value = data.jumlahBeras;
-            } else {
-                document.getElementById('inputUang').value = data.nominalUang;
-            }
-            checkCustomValue();
-
-            document.getElementById('btnSimpanZakat').innerHTML = '<i class="ph ph-pencil-simple text-lg mr-2"></i> Update Zakat';
-            document.getElementById('btnBatalInput').classList.remove('hidden');
-        }
-
-        function hapusZakat(id) {
-            if(confirm('Apakah Anda yakin ingin menghapus data ini?')) {
-                appState.data = appState.data.filter(d => d.id !== id);
-                saveToStorage(STORAGE_DATA, appState.data);
-                renderDataTable();
-                showToast('Data berhasil dihapus');
-            }
-        }
-
-        // --- STREAMING_CHUNK:Rendering Data ---
-        function renderDataTable() {
-            const tbody = document.getElementById('tableDataZakat');
-            const emptyState = document.getElementById('emptyDataZakat');
-            const countLabel = document.getElementById('countDataZakat');
-            
-            tbody.innerHTML = '';
-            countLabel.innerText = `${appState.data.length} Data`;
-
-            if (appState.data.length === 0) {
-                tbody.parentElement.classList.add('hidden');
-                emptyState.classList.remove('hidden');
-                emptyState.classList.add('flex');
-            } else {
-                tbody.parentElement.classList.remove('hidden');
-                emptyState.classList.add('hidden');
-                emptyState.classList.remove('flex');
-
-                // Sort by newest
-                const sortedData = [...appState.data].sort((a, b) => b.timestamp - a.timestamp);
-
-                sortedData.forEach((item, index) => {
-                    const tr = document.createElement('tr');
-                    tr.className = "hover:bg-gray-50/50 transition-colors";
-                    
-                    const badgeBeras = '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">Beras</span>';
-                    const badgeUang = '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">Uang</span>';
-                    
-                    tr.innerHTML = `
-                        <td class="py-3 px-6 text-gray-500">${index + 1}</td>
-                        <td class="py-3 px-6 font-medium text-gray-800">${item.nama}</td>
-                        <td class="py-3 px-6 text-center">${item.jiwa}</td>
-                        <td class="py-3 px-6 text-center">${item.jenis === 'beras' ? badgeBeras : badgeUang}</td>
-                        <td class="py-3 px-6 text-right">${item.jenis === 'beras' ? formatKg(item.jumlahBeras) : '-'}</td>
-                        <td class="py-3 px-6 text-right">${item.jenis === 'uang' ? formatRp(item.nominalUang) : '-'}</td>
-                        <td class="py-3 px-6">
-                            <div class="flex justify-center gap-2">
-                                <button onclick="editZakat('${item.id}')" class="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" title="Edit">
-                                    <i class="ph-bold ph-pencil-simple text-lg"></i>
-                                </button>
-                                <button onclick="hapusZakat('${item.id}')" class="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition-colors" title="Hapus">
-                                    <i class="ph-bold ph-trash text-lg"></i>
-                                </button>
-                            </div>
-                        </td>
-                    `;
-                    tbody.appendChild(tr);
-                });
-            }
-        }
-
-        // --- STREAMING_CHUNK:Rendering Dashboard ---
-        function renderDashboard() {
-            const t = getTotals();
-            
-            document.getElementById('dashMuzaki').innerText = t.muzaki;
-            document.getElementById('dashJiwa').innerText = t.jiwa;
-            document.getElementById('dashBeras').innerText = formatKg(t.beras);
-            document.getElementById('dashUang').innerText = formatRp(t.uang);
-            
-            document.getElementById('dashEkuivalen').innerHTML = `${parseFloat(t.totalEkuivalenKeseluruhan.toFixed(2)).toLocaleString('id-ID')} <span class="text-lg lg:text-xl font-medium text-gray-500">kg</span>`;
-
-            // Distribusi Stats
-            document.getElementById('dashDistribusi').innerText = formatKg(appState.dist.totalDidistribusikan);
-            document.getElementById('dashMustahik').innerText = appState.dist.jumlahMustahik;
-            
-            const sisa = Math.max(0, t.totalEkuivalenKeseluruhan - appState.dist.totalDidistribusikan);
-            document.getElementById('dashSisa').innerText = formatKg(sisa);
-
-            const statBadge = document.getElementById('dashStatusDist');
-            if (appState.dist.isFinalized) {
-                statBadge.className = 'text-xs lg:text-sm font-semibold mt-1 inline-block px-2.5 py-1 rounded-md bg-emerald-100 text-emerald-700';
-                statBadge.innerText = 'Sudah Final';
-            } else {
-                statBadge.className = 'text-xs lg:text-sm font-semibold mt-1 inline-block px-2.5 py-1 rounded-md bg-amber-100 text-amber-700';
-                statBadge.innerText = 'Belum Final';
-            }
-        }
-
-        // --- STREAMING_CHUNK:Import Excel Mentah ---
-        function handleExcelImport(event) {
-            const file = event.target.files[0];
-            if (!file) return;
-
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                try {
-                    const data = new Uint8Array(e.target.result);
-                    const workbook = XLSX.read(data, {type: 'array'});
-                    const firstSheetName = workbook.SheetNames[0];
-                    const worksheet = workbook.Sheets[firstSheetName];
-                    
-                    // Baca sebagai array 2 dimensi (mengabaikan struktur baris atas)
-                    const rawRows = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
-                    
-                    if (rawRows.length === 0) {
-                        showToast('File Excel kosong', 'error');
-                        return;
-                    }
-
-                    let headerRowIndex = -1;
-                    let colMapping = { nama: -1, jiwa: -1, beras: -1, uang: -1 };
-
-                    // SMART SCANNER: Cari baris mana yang merupakan header tabel sesungguhnya (Cari maksimal 15 baris ke bawah)
-                    for (let i = 0; i < Math.min(rawRows.length, 15); i++) {
-                        const row = rawRows[i];
-                        if (!row || !Array.isArray(row)) continue;
-
-                        let hasNama = false;
-                        let hasJiwa = false;
-
-                        // Periksa setiap sel di baris ini
-                        row.forEach((cell, colIndex) => {
-                            if (typeof cell === 'string') {
-                                const cleanCell = cell.toLowerCase().replace(/[^a-z0-9]/g, '');
-                                if (cleanCell.includes('nama')) { hasNama = true; colMapping.nama = colIndex; }
-                                else if (cleanCell.includes('jiwa')) { hasJiwa = true; colMapping.jiwa = colIndex; }
-                                else if (cleanCell.includes('beras')) { colMapping.beras = colIndex; }
-                                else if (cleanCell.includes('uang') || cleanCell.includes('nominal')) { colMapping.uang = colIndex; }
-                            }
-                        });
-
-                        // Jika menemukan kata 'Nama' dan 'Jiwa' di baris yang sama, itu pasti baris Header!
-                        if (hasNama && hasJiwa) {
-                            headerRowIndex = i;
-                            break;
-                        }
-                    }
-
-                    if (headerRowIndex === -1) {
-                        showToast('Gagal: Tidak menemukan kolom Nama dan Jiwa di Excel', 'error');
-                        event.target.value = '';
-                        return;
-                    }
-
-                    let importedCount = 0;
-                    
-                    // Proses data dimulai dari 1 baris DI BAWAH baris header
-                    for (let i = headerRowIndex + 1; i < rawRows.length; i++) {
-                        const row = rawRows[i];
-                        if (!row || row.length === 0) continue; // Lewati baris kosong seutuhnya
-
-                        const rawNama = row[colMapping.nama];
-                        const rawJiwa = row[colMapping.jiwa];
-                        
-                        if (!rawNama || !rawJiwa) continue; // Lewati baris jika tidak ada Nama / Jiwa
-
-                        const nama = String(rawNama).trim();
-                        let jiwa = parseInt(rawJiwa);
-                        
-                        // Ekstrak angka beras dan uang (jika kolomnya ada)
-                        let beras = colMapping.beras !== -1 ? parseFloat(row[colMapping.beras]) || 0 : 0;
-                        let uang = colMapping.uang !== -1 ? parseFloat(row[colMapping.uang]) || 0 : 0;
-
-                        // Validasi akhir sebelum disimpan
-                        if (nama && !isNaN(jiwa) && jiwa > 0) {
-                            let jenis = 'beras'; // Default
-                            if (uang > 0 && beras === 0) jenis = 'uang';
-                            
-                            // Jika excel hanya ada kolom nama & jiwa, kalkulasi beras secara otomatis dari Settings
-                            if (beras === 0 && uang === 0) {
-                                beras = jiwa * appState.settings.defaultBerasPerJiwa;
-                            }
-
-                            appState.data.push({
-                                id: Date.now().toString() + Math.random().toString(36).substr(2, 5),
-                                nama: nama,
-                                jiwa: jiwa,
-                                jenis: jenis,
-                                jumlahBeras: jenis === 'beras' ? beras : 0,
-                                nominalUang: jenis === 'uang' ? uang : 0,
-                                timestamp: Date.now()
-                            });
-                            importedCount++;
-                        }
-                    }
-
-                    if (importedCount > 0) {
-                        saveToStorage(STORAGE_DATA, appState.data);
-                        renderDataTable();
-                        showToast(`${importedCount} data berhasil diimpor!`);
-                    } else {
-                        showToast('Gagal: Tidak ada baris data valid yang ditemukan', 'error');
-                    }
-                } catch (error) {
-                    console.error(error);
-                    showToast('Gagal membaca file Excel', 'error');
-                }
-                
-                // Reset file input
-                event.target.value = '';
-            };
-            
-            reader.readAsArrayBuffer(file);
-        }
-
-        // --- STREAMING_CHUNK:Distribusi Logic ---
-        function renderDistribusi() {
-            const t = getTotals();
-            const totalStok = t.totalEkuivalenKeseluruhan;
-            
-            document.getElementById('distTotalBeras').innerText = formatKg(totalStok);
-            
-            const inputMustahik = document.getElementById('distMustahik');
-            const inputBerasMustahik = document.getElementById('distBerasPerMustahik');
-            
-            // Set defaults or previous values
-            inputMustahik.value = appState.dist.jumlahMustahik || '';
-            inputBerasMustahik.value = appState.dist.berasPerMustahik || appState.settings.defaultBerasPerMustahik;
-            
-            const calcDistribusi = () => {
-                const mustahik = parseInt(inputMustahik.value) || 0;
-                const berasPer = parseFloat(inputBerasMustahik.value) || 0;
-                const totalRencana = mustahik * berasPer;
-                const sisaEstimasi = totalStok - totalRencana;
-                
-                document.getElementById('distRencanaTotal').innerText = formatKg(totalRencana);
-                
-                const sisaEl = document.getElementById('distSisaEstimasi');
-                sisaEl.innerText = formatKg(sisaEstimasi);
-                
-                const warning = document.getElementById('distWarning');
-                if (sisaEstimasi < 0) {
-                    sisaEl.classList.add('text-red-600');
-                    warning.classList.remove('hidden');
-                } else {
-                    sisaEl.classList.remove('text-red-600');
-                    warning.classList.add('hidden');
-                }
-            };
-
-            inputMustahik.addEventListener('input', calcDistribusi);
-            inputBerasMustahik.addEventListener('input', calcDistribusi);
-            calcDistribusi(); // Initial calc
-
-            // Check if finalized
-            const btnFinal = document.getElementById('btnFinalisasi');
-            const btnBatal = document.getElementById('btnBatalFinalisasi');
-            
-            if (appState.dist.isFinalized) {
-                btnFinal.disabled = true;
-                btnFinal.classList.replace('bg-primary-600', 'bg-gray-300');
-                btnFinal.classList.replace('hover:bg-primary-700', 'cursor-not-allowed');
-                btnFinal.innerHTML = '<i class="ph-bold ph-lock-key mr-2"></i> Distribusi Terkunci';
-                btnBatal.classList.remove('hidden');
-                btnBatal.classList.add('flex');
-                
-                inputMustahik.disabled = true;
-                inputBerasMustahik.disabled = true;
-            } else {
-                btnFinal.disabled = false;
-                btnFinal.classList.replace('bg-gray-300', 'bg-primary-600');
-                btnFinal.classList.replace('cursor-not-allowed', 'hover:bg-primary-700');
-                btnFinal.innerHTML = '<i class="ph-bold ph-check-circle mr-2"></i> Finalisasi Distribusi';
-                btnBatal.classList.add('hidden');
-                btnBatal.classList.remove('flex');
-                
-                inputMustahik.disabled = false;
-                inputBerasMustahik.disabled = false;
-            }
-        }
-
-        function handleFinalisasi(e) {
-            e.preventDefault();
-            const t = getTotals();
-            const totalStok = t.totalEkuivalenKeseluruhan;
-            
-            const mustahik = parseInt(document.getElementById('distMustahik').value) || 0;
-            const berasPer = parseFloat(document.getElementById('distBerasPerMustahik').value) || 0;
-            const totalDidistribusikan = mustahik * berasPer;
-            
-            if (mustahik <= 0) return showToast('Jumlah mustahik harus lebih dari 0', 'error');
-            if (totalDidistribusikan > totalStok) return showToast('Gagal: Stok beras tidak mencukupi!', 'error');
-            
-            if(confirm(`Anda akan memfinalisasi distribusi sebesar ${formatKg(totalDidistribusikan)} untuk ${mustahik} mustahik. Lanjutkan?`)) {
-                appState.dist = {
-                    isFinalized: true,
-                    jumlahMustahik: mustahik,
-                    berasPerMustahik: berasPer,
-                    totalDidistribusikan: totalDidistribusikan,
-                    tanggalFinalisasi: Date.now()
-                };
-                saveToStorage(STORAGE_DIST, appState.dist);
-                showToast('Distribusi berhasil difinalisasi');
-                renderDistribusi(); // Re-render to show locked state
-            }
-        }
-
-        function batalFinalisasi() {
-            if(confirm('Batalkan finalisasi? Data distribusi akan direset.')) {
-                appState.dist = {
-                    isFinalized: false,
-                    jumlahMustahik: appState.dist.jumlahMustahik,
-                    berasPerMustahik: appState.dist.berasPerMustahik,
-                    totalDidistribusikan: 0,
-                    tanggalFinalisasi: null
-                };
-                saveToStorage(STORAGE_DIST, appState.dist);
-                showToast('Finalisasi dibatalkan', 'info');
-                renderDistribusi();
-            }
-        }
-
-        // --- STREAMING_CHUNK:Laporan Logic ---
-        function renderLaporan() {
-            const t = getTotals();
-            
-            document.getElementById('lapMuzaki').innerText = t.muzaki;
-            document.getElementById('lapJiwa').innerText = t.jiwa;
-            document.getElementById('lapBeras').innerText = formatKg(t.beras);
-            document.getElementById('lapUang').innerText = formatRp(t.uang);
-            document.getElementById('lapEkuivalen').innerText = formatKg(t.totalEkuivalenKeseluruhan);
-
-            document.getElementById('lapStok').innerText = formatKg(t.totalEkuivalenKeseluruhan);
-            document.getElementById('lapMustahik').innerText = appState.dist.jumlahMustahik;
-            document.getElementById('lapBerasPerMustahik').innerText = formatKg(appState.dist.berasPerMustahik);
-            document.getElementById('lapDistribusi').innerText = formatKg(appState.dist.totalDidistribusikan);
-            
-            const sisa = Math.max(0, t.totalEkuivalenKeseluruhan - appState.dist.totalDidistribusikan);
-            document.getElementById('lapSisa').innerText = formatKg(sisa);
-
-            const statFinal = document.getElementById('lapStatusFinal');
-            if (appState.dist.isFinalized && appState.dist.tanggalFinalisasi) {
-                const date = new Date(appState.dist.tanggalFinalisasi).toLocaleDateString('id-ID', { year: 'numeric', month: 'long', day: 'numeric' });
-                statFinal.innerText = `*Distribusi difinalisasi pada ${date}`;
-            } else {
-                statFinal.innerText = '*Data distribusi belum difinalisasi';
-            }
-        }
-
-        // --- STREAMING_CHUNK:Export & Backup Features ---
-        function exportPDF() {
-            const { jsPDF } = window.jspdf;
-            const doc = new jsPDF();
-            const t = getTotals();
-            const s = appState.settings;
-            const d = appState.dist;
-            
-            // Header
-            doc.setFontSize(14);
-            doc.setFont("helvetica", "bold");
-            doc.text("LAPORAN PENERIMAAN DAN DISTRIBUSI ZAKAT FITRAH", 105, 15, null, null, "center");
-            doc.setFontSize(12);
-            doc.text(s.masjidName.toUpperCase(), 105, 22, null, null, "center");
-            doc.setFontSize(10);
-            doc.setFont("helvetica", "normal");
-            doc.text(`Periode: ${s.periodHijriah} / ${s.periodMasehi} M`, 105, 28, null, null, "center");
-            
-            doc.line(14, 32, 196, 32);
-
-            // Rekap Penerimaan
-            doc.setFontSize(11);
-            doc.setFont("helvetica", "bold");
-            doc.text("A. REKAPITULASI PENERIMAAN", 14, 42);
-            
-            doc.setFontSize(10);
-            doc.setFont("helvetica", "normal");
-            const y1 = 50;
-            doc.text(`Total Muzaki / Keluarga : ${t.muzaki}`, 14, y1);
-            doc.text(`Total Jiwa            : ${t.jiwa}`, 14, y1 + 6);
-            doc.text(`Total Zakat Beras     : ${formatKg(t.beras)}`, 14, y1 + 12);
-            doc.text(`Total Zakat Uang      : ${formatRp(t.uang)}`, 14, y1 + 18);
-            
-            doc.setFont("helvetica", "bold");
-            doc.text(`Total Ekuivalen Beras : ${formatKg(t.totalEkuivalenKeseluruhan)}`, 14, y1 + 26);
-
-            // Rekap Distribusi
-            doc.setFontSize(11);
-            doc.text("B. REKAPITULASI DISTRIBUSI", 120, 42);
-            
-            doc.setFontSize(10);
-            doc.setFont("helvetica", "normal");
-            doc.text(`Total Beras Tersedia  : ${formatKg(t.totalEkuivalenKeseluruhan)}`, 120, y1);
-            doc.text(`Jumlah Mustahik       : ${d.jumlahMustahik} orang`, 120, y1 + 6);
-            doc.text(`Beras per Mustahik    : ${formatKg(d.berasPerMustahik)}`, 120, y1 + 12);
-            doc.text(`Total Didistribusikan : ${formatKg(d.totalDidistribusikan)}`, 120, y1 + 18);
-            
-            const sisa = Math.max(0, t.totalEkuivalenKeseluruhan - d.totalDidistribusikan);
-            doc.setFont("helvetica", "bold");
-            doc.text(`Sisa Beras Tersedia   : ${formatKg(sisa)}`, 120, y1 + 26);
-
-            // Table Data
-            doc.setFontSize(11);
-            doc.text("C. RINCIAN PENERIMAAN ZAKAT", 14, y1 + 40);
-            
-            const tableData = appState.data.map((item, i) => [
-                i + 1,
-                item.nama,
-                item.jiwa,
-                item.jenis === 'beras' ? 'Beras' : 'Uang',
-                item.jenis === 'beras' ? item.jumlahBeras + ' kg' : '-',
-                item.jenis === 'uang' ? formatRp(item.nominalUang) : '-'
-            ]);
-
-            doc.autoTable({
-                startY: y1 + 45,
-                head: [['No', 'Nama Muzaki', 'Jiwa', 'Jenis', 'Beras', 'Uang']],
-                body: tableData,
-                theme: 'grid',
-                styles: { fontSize: 9 },
-                headStyles: { fillColor: [21, 128, 61] } // primary-700
-            });
-
-            // Signatures
-            const finalY = doc.lastAutoTable.finalY || 150;
-            const dateStr = `..........., ........................ ${s.periodMasehi}`;
-            
-            doc.text("Mengetahui,", 140, finalY + 20);
-            doc.text(dateStr, 140, finalY + 15);
-            doc.text("Ketua Panitia Zakat", 140, finalY + 25);
-            doc.text("(____________________)", 140, finalY + 45);
-
-            doc.save(`Laporan_Zakat_${s.masjidName.replace(/\s+/g, '_')}_${s.periodHijriah}.pdf`);
-            showToast('PDF berhasil di-generate');
-        }
-
-        function exportExcel() {
-            const t = getTotals();
-            const s = appState.settings;
-            const d = appState.dist;
-            const sisa = Math.max(0, t.totalEkuivalenKeseluruhan - d.totalDidistribusikan);
-
-            // Sheet 1: Data
-            const rawData = appState.data.map((item, i) => ({
-                "No": i + 1,
-                "Nama Muzaki": item.nama,
-                "Jumlah Jiwa": item.jiwa,
-                "Jenis Zakat": item.jenis.toUpperCase(),
-                "Jumlah Beras (kg)": item.jenis === 'beras' ? item.jumlahBeras : 0,
-                "Nominal Uang (Rp)": item.jenis === 'uang' ? item.nominalUang : 0,
-                "Waktu Catat": new Date(item.timestamp).toLocaleString('id-ID')
-            }));
-
-            // Sheet 2: Rekap
-            const rekapData = [
-                {"Parameter": "Nama Masjid", "Nilai": s.masjidName},
-                {"Parameter": "Periode", "Nilai": `${s.periodHijriah} / ${s.periodMasehi}`},
-                {"Parameter": "", "Nilai": ""},
-                {"Parameter": "Total Muzaki/Keluarga", "Nilai": t.muzaki},
-                {"Parameter": "Total Jiwa", "Nilai": t.jiwa},
-                {"Parameter": "Total Beras (kg)", "Nilai": t.beras},
-                {"Parameter": "Total Uang (Rp)", "Nilai": t.uang},
-                {"Parameter": "Total Keseluruhan Ekuivalen Beras (kg)", "Nilai": parseFloat(t.totalEkuivalenKeseluruhan.toFixed(2))},
-                {"Parameter": "", "Nilai": ""},
-                {"Parameter": "Jumlah Mustahik", "Nilai": d.jumlahMustahik},
-                {"Parameter": "Beras per Mustahik (kg)", "Nilai": d.berasPerMustahik},
-                {"Parameter": "Total Beras Didistribusikan (kg)", "Nilai": d.totalDidistribusikan},
-                {"Parameter": "Sisa Beras (kg)", "Nilai": parseFloat(sisa.toFixed(2))}
-            ];
-
-            const wb = XLSX.utils.book_new();
-            const wsData = XLSX.utils.json_to_sheet(rawData);
-            const wsRekap = XLSX.utils.json_to_sheet(rekapData);
-
-            XLSX.utils.book_append_sheet(wb, wsData, "Data Zakat");
-            XLSX.utils.book_append_sheet(wb, wsRekap, "Rekapitulasi");
-
-            XLSX.writeFile(wb, `Data_Zakat_${s.masjidName.replace(/\s+/g, '_')}_${s.periodHijriah}.xlsx`);
-            showToast('Excel berhasil di-export');
-        }
-
-        function exportBackup() {
-            const backup = {
-                settings: appState.settings,
-                data: appState.data,
-                dist: appState.dist,
-                exportDate: new Date().toISOString()
-            };
-            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(backup, null, 2));
-            const downloadAnchorNode = document.createElement('a');
-            downloadAnchorNode.setAttribute("href", dataStr);
-            downloadAnchorNode.setAttribute("download", `Backup_Zakat_${Date.now()}.json`);
-            document.body.appendChild(downloadAnchorNode); // required for firefox
-            downloadAnchorNode.click();
-            downloadAnchorNode.remove();
-            showToast('File backup berhasil diunduh');
-        }
-
-        function importBackup(event) {
-            const file = event.target.files[0];
-            if (!file) return;
-
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                try {
-                    const parsed = JSON.parse(e.target.result);
-                    if(confirm('Peringatan: Mengimpor data akan menimpa seluruh data yang ada saat ini. Lanjutkan?')) {
-                        if (parsed.settings) {
-                            appState.settings = parsed.settings;
-                            saveToStorage(STORAGE_SETTINGS, appState.settings);
-                        }
-                        if (parsed.data) {
-                            appState.data = parsed.data;
-                            saveToStorage(STORAGE_DATA, appState.data);
-                        }
-                        if (parsed.dist) {
-                            appState.dist = parsed.dist;
-                            saveToStorage(STORAGE_DIST, appState.dist);
-                        }
-                        
-                        applySettingsToUI();
-                        showToast('Data berhasil di-restore dari backup');
-                        navigate('dashboard'); // Refresh UI
-                    }
-                } catch (error) {
-                    showToast('Format file backup tidak valid', 'error');
-                }
-                // Reset file input
-                event.target.value = '';
-            };
-            reader.readAsText(file);
-        }
-
-        function resetData() {
-            const confirm1 = confirm('PERHATIAN: Anda akan menghapus seluruh data Transaksi dan Distribusi. Pengaturan tidak akan dihapus. Yakin?');
-            if (confirm1) {
-                const confirm2 = confirm('Tindakan ini tidak bisa dibatalkan. Ketik "OK" (tanpa kutip) jika benar-benar yakin.');
-                // Simulate typing OK with a second confirmation since prompt might be blocked in some iframes
-                if (confirm2) {
-                    appState.data = [];
-                    appState.dist = {
-                        isFinalized: false,
-                        jumlahMustahik: 0,
-                        berasPerMustahik: 0,
-                        totalDidistribusikan: 0,
-                        tanggalFinalisasi: null
-                    };
-                    saveToStorage(STORAGE_DATA, appState.data);
-                    saveToStorage(STORAGE_DIST, appState.dist);
-                    
-                    showToast('Semua data transaksi dan distribusi telah dihapus', 'info');
-                    navigate('dashboard');
-                }
-            }
-        }
-
-        // Initialize App on load
-        window.onload = initApp;
-
-    </script>
-</body>
-</html>
+    <!-- Custom Confirm Modal -->
+    <div id="customConfirmModal" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-4">
+        <!-- Backdrop -->
+        <div class="absolute inset-0 bg-gray-900 bg-opacity-40 backdrop-blur-sm transition-opacity" onclick="closeConfirm()"></div>
+        <!-- Modal Content -->
+        <
