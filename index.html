@@ -2,9 +2,25 @@
 <html lang="id" class="h-full">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Sistem Pencatatan Zakat Fitrah Masjid</title>
-    
+
+    <!-- ==== PWA: Web App Manifest ==== -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#16a34a">
+
+    <!-- ==== PWA: Icons (dipakai saat "Add to Home Screen") ==== -->
+    <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+
+    <!-- ==== PWA: Dukungan Safari/iOS agar tampil fullscreen tanpa UI Safari ==== -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Zakat Fitrah">
+
+    <!-- ==== PWA: Dukungan Android/Chrome ==== -->
+    <meta name="mobile-web-app-capable" content="yes">
+
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
@@ -100,7 +116,10 @@
             </button>
         </nav>
 
-        <div class="p-4 border-t border-slate-100">
+        <div class="p-4 border-t border-slate-100 space-y-3">
+            <button id="installAppBtn" onclick="installApp()" class="hidden w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-semibold text-sm bg-primary-600 text-white hover:bg-primary-700 transition-all shadow-sm">
+                <i class="ph-bold ph-download-simple text-lg"></i> Install Aplikasi
+            </button>
             <div class="bg-primary-50 rounded-2xl p-3.5 text-xs text-primary-800 flex items-start gap-2.5">
                 <i class="ph-fill ph-info text-primary-600 text-base mt-0.5"></i>
                 <div>
@@ -144,6 +163,9 @@
             </button>
             <button onclick="switchPage('settings'); toggleMobileMenu();" class="mobile-nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl font-medium text-slate-600 hover:bg-primary-50 hover:text-primary-700">
                 <i class="ph-bold ph-gear text-xl"></i> Pengaturan
+            </button>
+            <button id="installAppBtnMobile" onclick="installApp()" class="hidden w-full flex items-center gap-3 px-4 py-3 rounded-xl font-semibold bg-primary-600 text-white hover:bg-primary-700">
+                <i class="ph-bold ph-download-simple text-xl"></i> Install Aplikasi
             </button>
         </div>
     </div>
@@ -1654,6 +1676,44 @@
                 showToast('Semua data transaksi telah direset.');
             });
         }
+
+        // ==== PWA: Registrasi Service Worker ====
+        // Ini (bersama manifest.json) yang membuat browser mengizinkan "Add to Home Screen" / "Install App"
+        // sehingga muncul ikon aplikasi sendiri, bukan sekadar shortcut Chrome.
+        // Kalau sw.js gagal dimuat (404), fitur lain di app tetap jalan normal, hanya saja
+        // prompt "Install" mungkin tidak konsisten muncul di semua browser.
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('sw.js')
+                    .then(() => console.log('Service Worker terdaftar.'))
+                    .catch(err => console.error('Gagal mendaftarkan Service Worker (cek apakah sw.js ada di root repo):', err));
+            });
+        }
+
+        // ==== PWA: Tombol "Install Aplikasi" custom (Android/Desktop Chrome) ====
+        let deferredInstallPrompt = null;
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+            document.getElementById('installAppBtn')?.classList.remove('hidden');
+            document.getElementById('installAppBtnMobile')?.classList.remove('hidden');
+        });
+
+        function installApp() {
+            if (!deferredInstallPrompt) return;
+            deferredInstallPrompt.prompt();
+            deferredInstallPrompt.userChoice.finally(() => {
+                deferredInstallPrompt = null;
+                document.getElementById('installAppBtn')?.classList.add('hidden');
+                document.getElementById('installAppBtnMobile')?.classList.add('hidden');
+            });
+        }
+
+        window.addEventListener('appinstalled', () => {
+            document.getElementById('installAppBtn')?.classList.add('hidden');
+            document.getElementById('installAppBtnMobile')?.classList.add('hidden');
+            showToast('Aplikasi berhasil diinstall di perangkat!');
+        });
     </script>
 </body>
 </html>
